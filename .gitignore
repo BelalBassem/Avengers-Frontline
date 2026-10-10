@@ -1,0 +1,25 @@
+# Generated build directories
+/build/
+/cmake-build-*/
+
+# CMake output if configured in the project root
+/CMakeFiles/
+/CMakeCache.txt
+/cmake_install.cmake
+/compile_commands.json
+
+# Compiler and debugger output
+*.o
+*.obj
+*.dSYM/
+*.pdb
+*.ilk
+
+# macOS metadata
+.DS_Store
+._*
+
+# Temporary editor files
+*.swp
+*.swo
+*~

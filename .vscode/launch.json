@@ -1,0 +1,14 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Run Template",
+      "type": "cppdbg",
+      "request": "launch",
+      "program": "${workspaceFolder}/build/Template",
+      "cwd": "${workspaceFolder}",
+      "MIMode": "lldb",
+      "preLaunchTask": "Build macOS template"
+    }
+  ]
+}
