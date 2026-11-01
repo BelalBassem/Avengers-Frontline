@@ -182,12 +182,15 @@ int main(){
         delta = curr - prev;
         prev = curr;
         game.update(delta);
-
         glClearColor(0.08f, 0.10f, 0.15f, 1.0f);
         glClear(GL_COLOR_BUFFER_BIT);
 
+        /*DRAW THE GAME BASED ON THE LOGIC OF game OBJECT*/
         drawRectangle(100, 100, 200, 80, 1.0f, 0.5f, 0.0f);
         drawRectangle(100, 220, 200, 80, 0.2f, 0.5f, 1.0f);
+        /*STOP HERE*/
+
+
         glfwSwapBuffers(window);
 
     }
