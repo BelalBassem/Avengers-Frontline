@@ -1,0 +1,551 @@
+#include "game/lane.h"
+#include <algorithm>
+#include <cmath>
+
+Lane::Lane(int index){
+    this->index=index;
+}
+
+void Lane::addMelee(Melee melee){
+    this->melee.push_back(melee);
+}
+
+void Lane::addRange(Range range){
+    this->range.push_back(range);
+}
+
+void Lane::addDefense(Defense defense){
+    this->defense.push_back(defense);
+}
+
+void Lane::addEnemyUpper(::enemyUpper enemy){
+    enemyUpper.push_back(enemy);
+}
+
+void Lane::addEnemyLower(::enemyLower enemy){
+    enemyLower.push_back(enemy);
+}
+
+void Lane::addEnemyMelee(::enemyMelee enemy){
+    enemyMelee.push_back(enemy);
+}
+
+void Lane::addProjectile(Projectile projectile){
+    projectiles.push_back(projectile);
+}
+
+void Lane::addCollectible(Collectible collectible){
+    collectibles.push_back(collectible);
+}
+
+void Lane::jumpPlayers(){
+    for(int i = 0 ; i < melee.size() ; i++){
+        melee[i].jump();
+    }
+    for(int i = 0 ; i < range.size() ; i++){
+        range[i].jump();
+    }
+    postureEnd=timer+0.2;
+}
+
+void Lane::duckPlayers(){
+    for(int i = 0 ; i < melee.size() ; i++){
+        melee[i].duck();
+    }
+    for(int i = 0 ; i < range.size() ; i++){
+        range[i].duck();
+    }
+    postureEnd=timer+0.2;
+}
+
+int Lane::getEnemyCount(){
+    int count=0;
+    for(int i = 0 ; i < enemyUpper.size() ; i++){
+        if(enemyUpper[i].getHealth() > 0){
+            count += 1;
+        }
+    }
+    for(int i = 0 ; i < enemyLower.size() ; i++){
+        if(enemyLower[i].getHealth() > 0){
+            count += 1;
+        }
+    }
+    for(int i = 0 ; i < enemyMelee.size() ; i++){
+        if(enemyMelee[i].getHealth() > 0){
+            count += 1;
+        }
+    }
+    return count;
+}
+
+bool Lane::enemyWin(){
+    for(int i = 0 ; i < enemyUpper.size() ; i++){
+        if(enemyUpper[i].getHealth()>0 && enemyUpper[i].getPosition()<=0){
+            breached=true;
+        }
+    }
+    for(int i = 0 ; i < enemyLower.size() ; i++){
+        if(enemyLower[i].getHealth()>0 && enemyLower[i].getPosition()<=0){
+            breached=true;
+        }
+    }
+    for(int i = 0 ; i < enemyMelee.size() ; i++){
+        if(enemyMelee[i].getHealth()>0 && enemyMelee[i].getPosition()<=0){
+            breached=true;
+        }
+    }
+    return breached;
+}
+
+int Lane::update(float time){
+    if(!std::isfinite(time) || time<=0 || enemyWin())return 0;
+    int collected=0;
+    while(time>0 && !enemyWin()){
+        float step=std::min(time,1.0f/60);
+        time-=step;
+        double previous=timer;
+        timer+=step;
+        // Everyone follows the same clock; there are no character timers.
+        bool alliedAttack=previous==0 || int((timer+0.00001)/0.8)>int((previous+0.00001)/0.8);
+        bool enemyAttack=previous==0 || int((timer+0.00001)/1.0)>int((previous+0.00001)/1.0);
+        bool rangedAttack=int((timer+0.00001)/1.6)>int((previous+0.00001)/1.6);
+        if(postureEnd>0 && timer+0.00001>=postureEnd){
+            for(auto& player:melee)player.resetPosture();
+            for(auto& player:range)player.resetPosture();
+            postureEnd=0;
+        }
+        moveCharacters(step);
+        if(enemyWin())break;
+        handleMelee(alliedAttack,enemyAttack);
+        if(rangedAttack)shootProjectiles();
+        handleProjectiles(step);
+        removeDefeated();
+        collected+=collectRewards();
+    }
+    return collected;
+}
+float Lane::stopPlayer(float oldPosition,float newPosition,float enemyPosition,float distance){
+    if(std::abs(enemyPosition-oldPosition)<=distance+0.001f)return oldPosition;
+    if(enemyPosition>oldPosition && enemyPosition-newPosition<distance){
+        return std::max(oldPosition,enemyPosition-distance);
+    }
+    return newPosition;
+}
+float Lane::stopEnemy(float oldPosition,float newPosition,float playerPosition,float distance){
+    if(std::abs(oldPosition-playerPosition)<=distance+0.001f)return oldPosition;
+    if(playerPosition<oldPosition && newPosition-playerPosition<distance){
+        return std::min(oldPosition,playerPosition+distance);
+    }
+    return newPosition;
+}
+void Lane::moveCharacters(float time){
+    for(auto& unit:melee)unit.setBlocked(false);
+    for(auto& unit:range)unit.setBlocked(false);
+    for(auto& unit:enemyUpper)unit.setBlocked(false);
+    for(auto& unit:enemyLower)unit.setBlocked(false);
+    for(auto& unit:enemyMelee)unit.setBlocked(false);
+    for(auto& player:melee){
+        if(player.getHealth()<=0)continue;
+        float oldPosition=player.getPosition();
+        float newPosition=std::min(1000.0f,oldPosition+45*time);
+        for(auto& enemy:enemyUpper){
+            if(enemy.getHealth()>0)newPosition=stopPlayer(oldPosition,newPosition,enemy.getPosition(),36);
+        }
+        for(auto& enemy:enemyLower){
+            if(enemy.getHealth()>0)newPosition=stopPlayer(oldPosition,newPosition,enemy.getPosition(),36);
+        }
+        for(auto& enemy:enemyMelee){
+            if(enemy.getHealth()>0)newPosition=stopPlayer(oldPosition,newPosition,enemy.getPosition(),36);
+        }
+        player.setPosition(newPosition);
+    }
+    for(auto& player:range){
+        if(player.getHealth()<=0)continue;
+        float oldPosition=player.getPosition();
+        float newPosition=std::min(1000.0f,oldPosition+45*time);
+        for(auto& enemy:enemyUpper){
+            if(enemy.getHealth()>0)newPosition=stopPlayer(oldPosition,newPosition,enemy.getPosition(),36);
+        }
+        for(auto& enemy:enemyLower){
+            if(enemy.getHealth()>0)newPosition=stopPlayer(oldPosition,newPosition,enemy.getPosition(),36);
+        }
+        for(auto& enemy:enemyMelee){
+            if(enemy.getHealth()>0)newPosition=stopPlayer(oldPosition,newPosition,enemy.getPosition(),36);
+        }
+        player.setPosition(newPosition);
+    }
+    for(auto& enemy:enemyUpper){
+        if(enemy.getHealth()<=0)continue;
+        float oldPosition=enemy.getPosition();
+        float newPosition=std::max(0.0f,oldPosition-25*time);
+        for(auto& player:melee){
+            if(player.getHealth()>0)newPosition=stopEnemy(oldPosition,newPosition,player.getPosition(),36);
+        }
+        for(auto& player:range){
+            if(player.getHealth()>0)newPosition=stopEnemy(oldPosition,newPosition,player.getPosition(),36);
+        }
+        for(auto& player:defense){
+            if(player.getHealth()>0)newPosition=stopEnemy(oldPosition,newPosition,player.getPosition(),44);
+        }
+        enemy.setPosition(newPosition);
+    }
+    for(auto& enemy:enemyLower){
+        if(enemy.getHealth()<=0)continue;
+        float oldPosition=enemy.getPosition();
+        float newPosition=std::max(0.0f,oldPosition-25*time);
+        for(auto& player:melee){
+            if(player.getHealth()>0)newPosition=stopEnemy(oldPosition,newPosition,player.getPosition(),36);
+        }
+        for(auto& player:range){
+            if(player.getHealth()>0)newPosition=stopEnemy(oldPosition,newPosition,player.getPosition(),36);
+        }
+        for(auto& player:defense){
+            if(player.getHealth()>0)newPosition=stopEnemy(oldPosition,newPosition,player.getPosition(),44);
+        }
+        enemy.setPosition(newPosition);
+    }
+    for(auto& enemy:enemyMelee){
+        if(enemy.getHealth()<=0)continue;
+        float oldPosition=enemy.getPosition();
+        float newPosition=std::max(0.0f,oldPosition-40*time);
+        for(auto& player:melee){
+            if(player.getHealth()>0)newPosition=stopEnemy(oldPosition,newPosition,player.getPosition(),36);
+        }
+        for(auto& player:range){
+            if(player.getHealth()>0)newPosition=stopEnemy(oldPosition,newPosition,player.getPosition(),36);
+        }
+        for(auto& player:defense){
+            if(player.getHealth()>0)newPosition=stopEnemy(oldPosition,newPosition,player.getPosition(),44);
+        }
+        enemy.setPosition(newPosition);
+    }
+    // Mark current contacts after both sides have moved. Allies do not block allies.
+    for(auto& player:melee){
+        if(player.getHealth()<=0)continue;
+        for(auto& enemy:enemyUpper){
+            if(enemy.getHealth()>0 && std::abs(player.getPosition()-enemy.getPosition())<=36.01f){
+                player.setBlocked(true);
+                enemy.setBlocked(true);
+            }
+        }
+        for(auto& enemy:enemyLower){
+            if(enemy.getHealth()>0 && std::abs(player.getPosition()-enemy.getPosition())<=36.01f){
+                player.setBlocked(true);
+                enemy.setBlocked(true);
+            }
+        }
+        for(auto& enemy:enemyMelee){
+            if(enemy.getHealth()>0 && std::abs(player.getPosition()-enemy.getPosition())<=36.01f){
+                player.setBlocked(true);
+                enemy.setBlocked(true);
+            }
+        }
+    }
+    for(auto& player:range){
+        if(player.getHealth()<=0)continue;
+        for(auto& enemy:enemyUpper){
+            if(enemy.getHealth()>0 && std::abs(player.getPosition()-enemy.getPosition())<=36.01f){
+                player.setBlocked(true);
+                enemy.setBlocked(true);
+            }
+        }
+        for(auto& enemy:enemyLower){
+            if(enemy.getHealth()>0 && std::abs(player.getPosition()-enemy.getPosition())<=36.01f){
+                player.setBlocked(true);
+                enemy.setBlocked(true);
+            }
+        }
+        for(auto& enemy:enemyMelee){
+            if(enemy.getHealth()>0 && std::abs(player.getPosition()-enemy.getPosition())<=36.01f){
+                player.setBlocked(true);
+                enemy.setBlocked(true);
+            }
+        }
+    }
+    for(auto& player:defense){
+        if(player.getHealth()<=0)continue;
+        for(auto& enemy:enemyUpper){
+            if(enemy.getHealth()>0 && std::abs(player.getPosition()-enemy.getPosition())<=44.01f){
+                enemy.setBlocked(true);
+            }
+        }
+        for(auto& enemy:enemyLower){
+            if(enemy.getHealth()>0 && std::abs(player.getPosition()-enemy.getPosition())<=44.01f){
+                enemy.setBlocked(true);
+            }
+        }
+        for(auto& enemy:enemyMelee){
+            if(enemy.getHealth()>0 && std::abs(player.getPosition()-enemy.getPosition())<=44.01f){
+                enemy.setBlocked(true);
+            }
+        }
+    }
+}
+void Lane::handleMelee(bool alliedAttack,bool enemyAttack){
+    // Queue damage first so both sides can land a hit in the same update.
+    std::vector<int> meleeDamage(melee.size(),0);
+    std::vector<int> rangeDamage(range.size(),0);
+    std::vector<int> defenseDamage(defense.size(),0);
+    std::vector<int> upperDamage(enemyUpper.size(),0);
+    std::vector<int> lowerDamage(enemyLower.size(),0);
+    std::vector<int> hardDamage(enemyMelee.size(),0);
+    if(alliedAttack){
+        for(auto& player:melee){
+            if(player.getHealth()<=0)continue;
+            int targetType=-1;
+            int targetIndex=-1;
+            float closest=0;
+            for(int i=0;i<int(enemyUpper.size());i++){
+                if(enemyUpper[i].getHealth()<=0)continue;
+                float position=enemyUpper[i].getPosition();
+                if(std::abs(position-player.getPosition())>36.01f)continue;
+                if(targetIndex==-1 || position<closest){
+                    targetType=0;
+                    targetIndex=i;
+                    closest=position;
+                }
+            }
+            for(int i=0;i<int(enemyLower.size());i++){
+                if(enemyLower[i].getHealth()<=0)continue;
+                float position=enemyLower[i].getPosition();
+                if(std::abs(position-player.getPosition())>36.01f)continue;
+                if(targetIndex==-1 || position<closest){
+                    targetType=1;
+                    targetIndex=i;
+                    closest=position;
+                }
+            }
+            for(int i=0;i<int(enemyMelee.size());i++){
+                if(enemyMelee[i].getHealth()<=0)continue;
+                float position=enemyMelee[i].getPosition();
+                if(std::abs(position-player.getPosition())>36.01f)continue;
+                if(targetIndex==-1 || position<closest){
+                    targetType=2;
+                    targetIndex=i;
+                    closest=position;
+                }
+            }
+            if(targetType==0)upperDamage[targetIndex]+=player.getDamage();
+            if(targetType==1)lowerDamage[targetIndex]+=player.getDamage();
+            if(targetType==2)hardDamage[targetIndex]+=player.getDamage();
+        }
+    }
+    if(enemyAttack){
+        for(auto& enemy:enemyMelee){
+            if(enemy.getHealth()<=0)continue;
+            int targetType=-1;
+            int targetIndex=-1;
+            float front=0;
+            for(int i=0;i<int(melee.size());i++){
+                if(melee[i].getHealth()<=0)continue;
+                float position=melee[i].getPosition();
+                if(std::abs(position-enemy.getPosition())>36.01f)continue;
+                if(targetIndex==-1 || position+18>front){
+                    targetType=0;
+                    targetIndex=i;
+                    front=position+18;
+                }
+            }
+            for(int i=0;i<int(range.size());i++){
+                if(range[i].getHealth()<=0)continue;
+                float position=range[i].getPosition();
+                if(std::abs(position-enemy.getPosition())>36.01f)continue;
+                if(targetIndex==-1 || position+18>front){
+                    targetType=1;
+                    targetIndex=i;
+                    front=position+18;
+                }
+            }
+            for(int i=0;i<int(defense.size());i++){
+                if(defense[i].getHealth()<=0)continue;
+                float position=defense[i].getPosition();
+                if(std::abs(position-enemy.getPosition())>44.01f)continue;
+                if(targetIndex==-1 || position+26>=front){
+                    targetType=2;
+                    targetIndex=i;
+                    front=position+26;
+                }
+            }
+            if(targetType==0)meleeDamage[targetIndex]+=enemy.getDamage();
+            if(targetType==1)rangeDamage[targetIndex]+=enemy.getDamage();
+            if(targetType==2)defenseDamage[targetIndex]+=enemy.getDamage();
+        }
+    }
+    for(int i=0;i<int(melee.size());i++)melee[i].damage(meleeDamage[i]);
+    for(int i=0;i<int(range.size());i++)range[i].damage(rangeDamage[i]);
+    for(int i=0;i<int(defense.size());i++)defense[i].damage(defenseDamage[i]);
+    for(int i=0;i<int(enemyUpper.size());i++)enemyUpper[i].damage(upperDamage[i]);
+    for(int i=0;i<int(enemyLower.size());i++)enemyLower[i].damage(lowerDamage[i]);
+    for(int i=0;i<int(enemyMelee.size());i++)enemyMelee[i].damage(hardDamage[i]);
+}
+void Lane::shootProjectiles(){
+    for(auto& player:range){
+        if(player.getHealth()>0)projectiles.emplace_back(player.getPosition(),260,player.getDamage(),false);
+    }
+    for(auto& enemy:enemyUpper){
+        if(enemy.getHealth()>0)projectiles.emplace_back(enemy.getPosition(),-260,enemy.getDamage(),true);
+    }
+    for(auto& enemy:enemyLower){
+        if(enemy.getHealth()>0)projectiles.emplace_back(enemy.getPosition(),-260,enemy.getDamage(),false);
+    }
+}
+float Lane::shotDistance(float oldPosition,float newPosition,float targetPosition,float radius){
+    float left=targetPosition-radius;
+    float right=targetPosition+radius;
+    if(std::max(oldPosition,newPosition)<left || std::min(oldPosition,newPosition)>right)return -1;
+    if(newPosition>=oldPosition)return std::max(0.0f,left-oldPosition);
+    return std::max(0.0f,oldPosition-right);
+}
+void Lane::handleProjectiles(float time){
+    for(auto& projectile:projectiles){
+        if(!projectile.isActive())continue;
+        float previous=projectile.getPosition();
+        projectile.update(time);
+        float position=projectile.getPosition();
+        int targetType=-1;
+        int targetIndex=-1;
+        float closest=0;
+        if(projectile.getVelocity()>0){
+            // Allied shots can hit only enemies.
+            for(int i=0;i<int(enemyUpper.size());i++){
+                if(enemyUpper[i].getHealth()<=0)continue;
+                float distance=shotDistance(previous,position,enemyUpper[i].getPosition(),18);
+                if(distance>=0 && (targetIndex==-1 || distance<closest)){
+                    closest=distance;
+                    targetType=0;
+                    targetIndex=i;
+                }
+            }
+            for(int i=0;i<int(enemyLower.size());i++){
+                if(enemyLower[i].getHealth()<=0)continue;
+                float distance=shotDistance(previous,position,enemyLower[i].getPosition(),18);
+                if(distance>=0 && (targetIndex==-1 || distance<closest)){
+                    closest=distance;
+                    targetType=1;
+                    targetIndex=i;
+                }
+            }
+            for(int i=0;i<int(enemyMelee.size());i++){
+                if(enemyMelee[i].getHealth()<=0)continue;
+                float distance=shotDistance(previous,position,enemyMelee[i].getPosition(),18);
+                if(distance>=0 && (targetIndex==-1 || distance<closest)){
+                    closest=distance;
+                    targetType=2;
+                    targetIndex=i;
+                }
+            }
+            if(targetType==0)enemyUpper[targetIndex].damage(projectile.getDamage());
+            if(targetType==1)enemyLower[targetIndex].damage(projectile.getDamage());
+            if(targetType==2)enemyMelee[targetIndex].damage(projectile.getDamage());
+        }else{
+            // Enemy shots skip allies using the correct avoidance posture.
+            for(int i=0;i<int(melee.size());i++){
+                if(melee[i].getHealth()<=0)continue;
+                if(projectile.getHeight() && melee[i].getDucking())continue;
+                if(!projectile.getHeight() && melee[i].getJumping())continue;
+                float distance=shotDistance(previous,position,melee[i].getPosition(),18);
+                if(distance>=0 && (targetIndex==-1 || distance<closest)){
+                    closest=distance;
+                    targetType=0;
+                    targetIndex=i;
+                }
+            }
+            for(int i=0;i<int(range.size());i++){
+                if(range[i].getHealth()<=0)continue;
+                if(projectile.getHeight() && range[i].getDucking())continue;
+                if(!projectile.getHeight() && range[i].getJumping())continue;
+                float distance=shotDistance(previous,position,range[i].getPosition(),18);
+                if(distance>=0 && (targetIndex==-1 || distance<closest)){
+                    closest=distance;
+                    targetType=1;
+                    targetIndex=i;
+                }
+            }
+            for(int i=0;i<int(defense.size());i++){
+                if(defense[i].getHealth()<=0)continue;
+                float distance=shotDistance(previous,position,defense[i].getPosition(),26);
+                if(distance>=0 && (targetIndex==-1 || distance<=closest)){
+                    closest=distance;
+                    targetType=2;
+                    targetIndex=i;
+                }
+            }
+            if(targetType==0)melee[targetIndex].damage(projectile.getDamage());
+            if(targetType==1)range[targetIndex].damage(projectile.getDamage());
+            if(targetType==2)defense[targetIndex].damage(projectile.getDamage());
+        }
+        if(targetIndex!=-1 || position<-60 || position>1060)projectile.deactivate();
+    }
+    for(int i=int(projectiles.size())-1;i>=0;i--){
+        if(!projectiles[i].isActive())projectiles.erase(projectiles.begin()+i);
+    }
+}
+
+void Lane::removeDefeated(){
+    int meleeCount = melee.size();
+    for(int i = meleeCount - 1; i >= 0; i--){
+        if(melee[i].getHealth() <= 0){
+            melee.erase(melee.begin() + i);
+        }
+    }
+
+    int rangeCount = range.size();
+    for(int i = rangeCount - 1; i >= 0; i--){
+        if(range[i].getHealth() <= 0){
+            range.erase(range.begin() + i);
+        }
+    }
+
+    int defenseCount = defense.size();
+    for(int i = defenseCount - 1; i >= 0; i--){
+        if(defense[i].getHealth() <= 0){
+            defense.erase(defense.begin() + i);
+        }
+    }
+
+    int upperCount = enemyUpper.size();
+    for(int i = upperCount - 1; i >= 0; i--){
+        if(enemyUpper[i].getHealth() <= 0){
+            collectibles.emplace_back(enemyUpper[i].getPosition());
+            enemyUpper.erase(enemyUpper.begin() + i);
+        }
+    }
+
+    int lowerCount = enemyLower.size();
+    for(int i = lowerCount - 1; i >= 0; i--){
+        if(enemyLower[i].getHealth() <= 0){
+            collectibles.emplace_back(enemyLower[i].getPosition());
+            enemyLower.erase(enemyLower.begin() + i);
+        }
+    }
+
+    int enemyMeleeCount = enemyMelee.size();
+    for(int i = enemyMeleeCount - 1; i >= 0; i--){
+        if(enemyMelee[i].getHealth() <= 0){
+            collectibles.emplace_back(enemyMelee[i].getPosition());
+            enemyMelee.erase(enemyMelee.begin() + i);
+        }
+    }
+}
+
+int Lane::collectRewards(){
+    int collected=0;
+    for(int i=int(collectibles.size())-1;i>=0;i--){
+        float position=collectibles[i].getPosition();
+        bool touched=false;
+        for(auto& player:melee){
+            if(player.getHealth()>0 && std::abs(player.getPosition()-position)<=23)touched=true;
+        }
+        for(auto& player:range){
+            if(player.getHealth()>0 && std::abs(player.getPosition()-position)<=23)touched=true;
+        }
+        for(auto& player:defense){
+            if(player.getHealth()>0 && std::abs(player.getPosition()-position)<=31)touched=true;
+        }
+        if(touched){
+            collected+=collectibles[i].getValue();
+            collectibles.erase(collectibles.begin()+i);
+        }
+    }
+    return collected;
+}

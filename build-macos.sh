@@ -1,22 +1,18 @@
 #!/bin/sh
 set -eu
-
 cd "$(dirname "$0")"
 
-if ! command -v brew >/dev/null 2>&1; then
-    echo "Homebrew is required. Install it from https://brew.sh/" >&2
+if ! command -v cmake >/dev/null 2>&1; then
+    echo "CMake is required. Install it with: brew install cmake" >&2
     exit 1
 fi
 
-glfw_prefix="$(brew --prefix glfw 2>/dev/null || true)"
-if [ ! -f "$glfw_prefix/include/GLFW/glfw3.h" ]; then
-    echo "GLFW is missing. Run: brew install glfw" >&2
-    exit 1
+if command -v brew >/dev/null 2>&1; then
+    cmake -S . -B build/cmake -DCMAKE_PREFIX_PATH="$(brew --prefix glfw)"
+else
+    cmake -S . -B build/cmake
 fi
-
-mkdir -p build
-clang -Iinclude -c include/glad.c -o build/glad.o
-clang++ -std=c++17 -Iinclude src/main.cpp build/glad.o \
-    -L"$glfw_prefix/lib" -lglfw -framework OpenGL -o build/Template
-
-echo "Built build/Template"
+cmake --build build/cmake --parallel
+# Keep the existing VS Code launch configuration working.
+cp build/cmake/Template build/Template
+echo "Run: ./build/Template"
