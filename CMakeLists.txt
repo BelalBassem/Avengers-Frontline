@@ -5,7 +5,7 @@ find_package(glfw3 3.3 REQUIRED)
 find_package(OpenGL REQUIRED)
 
 add_executable(Template
-    src/main.cpp
+    src/gui/gui.cpp
     src/game/game.cpp
     src/game/lane.cpp
     src/game/melee.cpp
