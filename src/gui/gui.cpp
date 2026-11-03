@@ -415,10 +415,56 @@ int main(){
             
         }
         if(game.getPhase() == 4){ //victory (mazen)
-            
+
+                double mouseX, mouseY;
+                glfwGetCursorPos(window, &mouseX, &mouseY);
+                bool mainMenuHovered = mouseX >= 50 && mouseX <= 350 && mouseY >= 500 && mouseY <= 560;
+                bool restartHovered = mouseX >= 450 && mouseX <= 750 && mouseY >= 500 && mouseY <= 560;
+              drawRectangle(0, 0, g_screenWidth, g_screenHeight, 1, 1, 1, mainMenu);
+              if (mainMenuHovered) {
+                  drawRectangle(50, 500, 300, 60, 1, 0, 0, 0);
+              } else {
+                  drawRectangle(50, 500, 300, 60, 0.2f, 0.6f, 1.0f, 0);
+              }
+              if (restartHovered) {
+                  drawRectangle(450, 500, 300, 60, 1, 0, 0, 0);
+              } else {
+                  drawRectangle(450, 500, 300, 60, 0.2f, 0.6f, 1.0f, 0);
+              }
+
+              if(mainMenuHovered && glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS) {
+                game.mainMenu();
+              }
+                if(restartHovered && glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS) {
+                    game.restartGame();
+                }   
+
         }
         if(game.getPhase() == 5){ //defeat (karam)
-            
+                 double mouseX, mouseY;
+                glfwGetCursorPos(window, &mouseX, &mouseY);
+                bool mainMenuHovered = mouseX >= 50 && mouseX <= 350 && mouseY >= 500 && mouseY <= 560;
+                bool restartHovered = mouseX >= 450 && mouseX <= 750 && mouseY >= 500 && mouseY <= 560;
+              drawRectangle(0, 0, g_screenWidth, g_screenHeight, 1, 1, 1, mainMenu);
+              
+              if (mainMenuHovered) {
+                  drawRectangle(50, 500, 300, 60, 1, 0, 0, 0);
+              } else {
+                  drawRectangle(50, 500, 300, 60, 0.2f, 0.6f, 1.0f, 0);
+              }
+              if (restartHovered) {
+                  drawRectangle(450, 500, 300, 60, 1, 0, 0, 0);
+              } else {
+                  drawRectangle(450, 500, 300, 60, 0.2f, 0.6f, 1.0f, 0);
+              }
+
+              if(mainMenuHovered && glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS) {
+                game.mainMenu();
+              }
+                if(restartHovered && glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS) {
+                    game.restartGame();
+                }   
+
         }        
         /*STOP*/
 
