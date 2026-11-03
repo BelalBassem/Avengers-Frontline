@@ -2,6 +2,9 @@
 #include <glad.h>   
 #include <glfw3.h>
 #include <iostream>
+#include <stdexcept>
+#define STB_IMAGE_IMPLEMENTATION
+#include "stb_image.h"
 
 int g_screenWidth = 800;
 int g_screenHeight = 600;
@@ -16,6 +19,7 @@ layout (location = 0) in vec3 aPos;
 layout (location = 1) in vec3 aColor;
 
 out vec3 vColor;
+out vec2 vUV;
 
 uniform mat4 u_Transform;
 
@@ -23,6 +27,7 @@ void main()
 {
     gl_Position = u_Transform * vec4(aPos, 1.0);
     vColor = aColor;
+    vUV = aPos.xy;
 }
 )";
 
@@ -30,15 +35,21 @@ const char* fragmentShaderSource = R"(
 #version 410 core
 
 in vec3 vColor;
+in vec2 vUV;
 
 out vec4 FragColor;
 
 uniform vec4 u_Tint;
+uniform bool u_UseTexture;
+uniform sampler2D u_Texture;
 
 void main()
 {
-    //FragColor = vec4(vColor, 1.0);
-    FragColor = vec4(vColor, 1.0) * u_Tint;
+    if (u_UseTexture) {
+        FragColor = texture(u_Texture, vUV) * u_Tint;
+    } else {
+        FragColor = vec4(vColor, 1.0) * u_Tint;
+    }
 }
 )";
 
@@ -58,6 +69,22 @@ GLuint compileShader(GLenum type, const char* source)
             << "):\n" << infoLog << std::endl;
     }
     return shader;
+}
+
+GLuint loadTexture(const char* path) {
+    int width, height, channels;
+    unsigned char* pixels = stbi_load(path, &width, &height, &channels, STBI_rgb_alpha);
+    if (!pixels) {
+        std::cerr << "Could not load: " << path << '\n';
+        throw std::runtime_error("Image loading failed");
+    }
+    GLuint texture;
+    glGenTextures(1, &texture);
+    glBindTexture(GL_TEXTURE_2D, texture);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,width, height,0,GL_RGBA,GL_UNSIGNED_BYTE,pixels);
+    stbi_image_free(pixels);
+    return texture;
 }
 
 void setupRectangle(){
@@ -82,29 +109,15 @@ void setupRectangle(){
     glBindBuffer(GL_ARRAY_BUFFER, rectangleVBO);
     glBufferData(GL_ARRAY_BUFFER,sizeof(vertex),vertex,GL_STATIC_DRAW);
 
-
-    // Attribute 0: position, first three floats.
-    glVertexAttribPointer(
-        0, 3, GL_FLOAT, GL_FALSE,
-        6 * sizeof(float), nullptr
-    );
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE,6 * sizeof(float), nullptr);
     glEnableVertexAttribArray(0);
 
-    // Attribute 1: color, next three floats.
-    glVertexAttribPointer(
-        1, 3, GL_FLOAT, GL_FALSE,
-        6 * sizeof(float),
-        reinterpret_cast<void*>(3 * sizeof(float))
-    );
+    glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float), reinterpret_cast<void*>(3 * sizeof(float)));
     glEnableVertexAttribArray(1);
     glBindVertexArray(0);
 }
 
-void drawRectangle(
-    float x, float y,
-    float width, float height,
-    float red, float green, float blue
-) {
+void drawRectangle(float x, float y,float width, float height, float red, float green, float blue, GLuint texture) {
     if (g_screenWidth <= 0 || g_screenHeight <= 0) {
         return;
     }
@@ -124,7 +137,16 @@ void drawRectangle(
 
     // Select your shaders.
     glUseProgram(rectangleProgram);
-
+    glUniform1i(
+        glGetUniformLocation(rectangleProgram, "u_UseTexture"),
+        texture != 0
+    );
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, texture);
+    glUniform1i(
+        glGetUniformLocation(rectangleProgram, "u_Texture"),
+        0
+    );
     // Find the uniforms declared in those shaders.
     GLint transformLocation =
         glGetUniformLocation(rectangleProgram, "u_Transform");
@@ -167,12 +189,11 @@ int main(){
         return -1;
     }
     setupRectangle();
-
+    GLuint mainMenu = loadTexture("src/gui/assets/mainMenu.png");
 
 
 
     Game game;
-    game.startGame();
     double prev = glfwGetTime();
     double curr = -1;
     double delta = -1;
@@ -186,11 +207,25 @@ int main(){
         glClear(GL_COLOR_BUFFER_BIT);
 
         /*DRAW THE GAME BASED ON THE LOGIC OF game OBJECT*/
-        drawRectangle(100, 100, 200, 80, 1.0f, 0.5f, 0.0f);
-        drawRectangle(100, 220, 200, 80, 0.2f, 0.5f, 1.0f);
+        if(game.getPhase() == 0){ //main menu (mazen)
+            drawRectangle(0,0,g_screenWidth, g_screenHeight, 1,1,1, mainMenu);
+        }
+        if(game.getPhase() == 1){ //intro (azar)
+
+        }
+        if(game.getPhase() == 2){ //playing (belal)
+            
+        }
+        if(game.getPhase() == 3){ //paused (karam)
+            
+        }
+        if(game.getPhase() == 4){ //victory (mazen)
+            
+        }
+        if(game.getPhase() == 5){ //defeat (karam)
+            
+        }        
         /*STOP HERE*/
-
-
         glfwSwapBuffers(window);
 
     }
@@ -198,6 +233,4 @@ int main(){
     glfwDestroyWindow(window);
     glfwTerminate();
     return 0;
-
-
 }
