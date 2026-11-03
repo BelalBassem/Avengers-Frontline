@@ -208,7 +208,43 @@ int main(){
 
         /*DRAW THE GAME BASED ON THE LOGIC OF game OBJECT*/
         if(game.getPhase() == 0){ //main menu (mazen)
+
+            double mouseX, mouseY;
+            glfwGetCursorPos(window, &mouseX, &mouseY);
+            bool startHovered = mouseX >= 280 && mouseX <= 520 && mouseY >= 300 && mouseY <= 345;
+            bool optionsHovered = mouseX >= 280 && mouseX <= 520 && mouseY >= 375 && mouseY <= 420;
+            bool exitHovered = mouseX >= 280 && mouseX <= 520 && mouseY >= 450 && mouseY <= 495;
+
             drawRectangle(0,0,g_screenWidth, g_screenHeight, 1,1,1, mainMenu);
+            drawRectangle(250, 230, 300, 300, 0, 0, 1, 0); 
+
+            if (startHovered) {
+                drawRectangle(280, 300, 240, 45, 1, 0, 0, 0); 
+            } else {
+                drawRectangle(280, 300, 240, 45, 0.2f, 0.6f, 1.0f, 0); 
+            }
+
+            if (optionsHovered) {
+                drawRectangle(280, 375, 240, 45, 1, 0, 0, 0); 
+            } else {
+                drawRectangle(280, 375, 240, 45, 0.2f, 0.6f, 1.0f, 0); 
+            }
+            
+            if (exitHovered) {
+                drawRectangle(280, 450, 240, 45, 1, 0, 0, 0); 
+            } else {
+                drawRectangle(280, 450, 240, 45, 0.2f, 0.6f, 1.0f, 0); 
+            }
+
+            if (exitHovered && glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS) {
+
+                glfwSetWindowShouldClose(window, true);
+            }
+
+            if (startHovered && glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS) {
+             game.startGame();
+            }
+           
         }
         if(game.getPhase() == 1){ //intro (azar)
 
