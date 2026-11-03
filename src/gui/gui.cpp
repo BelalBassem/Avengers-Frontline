@@ -117,7 +117,7 @@ void setupRectangle(){
     glBindVertexArray(0);
 }
 
-void drawRectangle(float x, float y,float width, float height, float red, float green, float blue, GLuint texture) {
+void drawRectangle(float x, float y,float width, float height, float red, float green, float blue, GLuint texture, float alpha = 1) {
     if (g_screenWidth <= 0 || g_screenHeight <= 0) {
         return;
     }
@@ -127,11 +127,11 @@ void drawRectangle(float x, float y,float width, float height, float red, float 
 
     // Each group below is one column of the matrix.
     float transform[] = {
-        2.0f * width / screenWidth, 0, 0, 0,
-        0, -2.0f * height / screenHeight, 0, 0,
+        2 * width / screenWidth, 0, 0, 0,
+        0, -2 * height / screenHeight, 0, 0,
         0, 0, 1, 0,
-        2.0f * x / screenWidth - 1.0f,
-        1.0f - 2.0f * y / screenHeight,
+        2 * x / screenWidth - 1,
+        1 - 2 * y / screenHeight,
         0, 1
     };
 
@@ -158,7 +158,7 @@ void drawRectangle(float x, float y,float width, float height, float red, float 
     glUniformMatrix4fv(
         transformLocation, 1, GL_FALSE, transform
     );
-    glUniform4f(tintLocation, red, green, blue, 1.0f);
+    glUniform4f(tintLocation, red, green, blue, alpha);
 
     // Select the vertex data configuration and draw two triangles.
     glBindVertexArray(rectangleVAO);
@@ -188,25 +188,31 @@ int main(){
         std::cerr << "Failed to init GLAD\n";
         return -1;
     }
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     setupRectangle();
     GLuint mainMenu = loadTexture("src/gui/assets/mainMenu.png");
-
+    GLuint battleArena = loadTexture("src/gui/assets/playingField.png");
 
 
     Game game;
     double prev = glfwGetTime();
     double curr = -1;
     double delta = -1;
+    bool escapeButton = false;
+    bool upButton = false;
+    bool downButton = false;
+    bool leftClick = false;
     while (!glfwWindowShouldClose(window)) {
         glfwPollEvents();
         curr = glfwGetTime();
         delta = curr - prev;
         prev = curr;
         game.update(delta);
-        glClearColor(0.08f, 0.10f, 0.15f, 1.0f);
+        glClearColor(0.08, 0.10, 0.15, 1);
         glClear(GL_COLOR_BUFFER_BIT);
 
-        /*DRAW THE GAME BASED ON THE LOGIC OF game OBJECT*/
+        /*frame updates tet3mel hena*/
         if(game.getPhase() == 0){ //main menu (mazen)
 
             double mouseX, mouseY;
@@ -215,25 +221,25 @@ int main(){
             bool optionsHovered = mouseX >= 280 && mouseX <= 520 && mouseY >= 375 && mouseY <= 420;
             bool exitHovered = mouseX >= 280 && mouseX <= 520 && mouseY >= 450 && mouseY <= 495;
 
-            drawRectangle(0,0,g_screenWidth, g_screenHeight, 1,1,1, mainMenu);
-            drawRectangle(250, 230, 300, 300, 0, 0, 1, 0); 
+            drawRectangle(0,0,g_screenWidth, g_screenHeight, 1,1,1, mainMenu, 1);
+            drawRectangle(250, 230, 300, 300, 0, 0, 1, 0, 1); 
 
             if (startHovered) {
-                drawRectangle(280, 300, 240, 45, 1, 0, 0, 0); 
+                drawRectangle(280, 300, 240, 45, 1, 0, 0, 0, 1); 
             } else {
-                drawRectangle(280, 300, 240, 45, 0.2f, 0.6f, 1.0f, 0); 
+                drawRectangle(280, 300, 240, 45, 0.2, 0.6, 1, 0, 1); 
             }
 
             if (optionsHovered) {
-                drawRectangle(280, 375, 240, 45, 1, 0, 0, 0); 
+                drawRectangle(280, 375, 240, 45, 1, 0, 0, 0, 1); 
             } else {
-                drawRectangle(280, 375, 240, 45, 0.2f, 0.6f, 1.0f, 0); 
+                drawRectangle(280, 375, 240, 45, 0.2, 0.6, 1, 0, 1); 
             }
             
             if (exitHovered) {
-                drawRectangle(280, 450, 240, 45, 1, 0, 0, 0); 
+                drawRectangle(280, 450, 240, 45, 1, 0, 0, 0, 1); 
             } else {
-                drawRectangle(280, 450, 240, 45, 0.2f, 0.6f, 1.0f, 0); 
+                drawRectangle(280, 450, 240, 45, 0.2, 0.6, 1, 0, 1); 
             }
 
             if (exitHovered && glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS) {
@@ -250,7 +256,160 @@ int main(){
 
         }
         if(game.getPhase() == 2){ //playing (belal)
+            bool escapePressed = glfwGetKey(window, GLFW_KEY_ESCAPE) == GLFW_PRESS;
+            bool upPressed = glfwGetKey(window , GLFW_KEY_UP) == GLFW_PRESS || glfwGetKey(window, GLFW_KEY_W) == GLFW_PRESS;
+            bool downPressed = glfwGetKey(window , GLFW_KEY_DOWN) == GLFW_PRESS || glfwGetKey(window, GLFW_KEY_S) == GLFW_PRESS;
+            bool leftPressed = glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS;
+            if(escapePressed && !escapeButton){
+                game.pauseGame();
+            }
+            escapeButton = escapePressed;
+
+            if(upPressed && !upButton){
+                for (int index : game.getSelectedLanes()) {
+                    game.getLane(index).jumpPlayers();
+                }
+            }
+            upButton = upPressed;
+
+            if(downPressed && !downButton){
+                for (int index : game.getSelectedLanes()) {
+                    game.getLane(index).duckPlayers();
+                }
+            }
+            downButton = downPressed;
             
+            drawRectangle(0,0,g_screenWidth, g_screenHeight, 1,1,1, battleArena, 1.0);
+            double mouseX,mouseY;
+            glfwGetCursorPos(window, &mouseX, &mouseY);
+
+            bool meleeHovered = mouseX >= 20 && mouseX <= 100 && mouseY >= 20 && mouseY <= 110;
+            bool rangeHovered = mouseX >= 110 && mouseX <= 190 && mouseY >= 20 && mouseY <= 110;
+            bool defenseHovered = mouseX >= 200 && mouseX <= 280 && mouseY >= 20 && mouseY <= 110;
+
+            if (game.isUnlocked(0)) {
+                if (meleeHovered) {
+                    drawRectangle(15, 15, 90, 100, 0, 1, 0, 0, 1);
+                    if (leftPressed && !leftClick) {
+                        game.placePlayer(0);
+                    }
+                }
+                else {
+                    drawRectangle(20, 20, 80, 90, 0, 1, 0, 0, 1);
+                }
+            }
+            else {
+                drawRectangle(20, 20, 80, 90, 0.4, 0.4, 0.4, 0, 1);
+            }
+
+            if (game.isUnlocked(1)) {
+                if (rangeHovered) {
+                    drawRectangle(105, 15, 90, 100, 1, 0, 0, 0, 1);
+                    if (leftPressed && !leftClick) {
+                        game.placePlayer(1);
+                    }
+                }
+                else {
+                    drawRectangle(110, 20, 80, 90, 1, 0, 0, 0, 1);
+                }
+            }
+            else {
+                drawRectangle(110, 20, 80, 90, 0.4, 0.4, 0.4, 0, 1);
+            }
+
+            if (game.isUnlocked(2)) {
+                if (defenseHovered) {
+                    drawRectangle(195, 15, 90, 100, 0, 0, 1, 0, 1);
+                    if (leftPressed && !leftClick) {
+                        game.placePlayer(2);
+                    }
+                }
+                else {
+                    drawRectangle(200, 20, 80, 90, 0, 0, 1, 0, 1);
+                }
+            }
+            else {
+                drawRectangle(200, 20, 80, 90, 0.4, 0.4, 0.4, 0, 1);
+            }
+
+            for(int i = 0 ; i <= 2; i++){
+                Lane x = game.getLane(i);
+
+                float laneY = 175 + i * 110;
+                bool laneHovered = (mouseX >= 150) && (mouseX <= 735) && (mouseY >= laneY) && (mouseY <= laneY + 100);
+                if (laneHovered && leftPressed && !leftClick) {
+                    game.selectLane(i);
+                }
+                bool laneSelected = false;
+                for (int index : game.getSelectedLanes()) {
+                    if (index == i) {
+                        laneSelected = true;
+                        break;
+                    }
+                }
+                if (laneSelected) {
+                    drawRectangle(150, laneY, 585, 100, 0.2, 0.6, 1, 0, 0.35);
+                }
+                else if (laneHovered) {
+                    drawRectangle(150, laneY, 585, 100, 1, 1, 1, 0, 0.2);
+                }
+
+                drawRectangle(150,175 + i * 110,585,100,0,0,0,0, 0.0);
+                for(Melee m : x.melee){
+                    float width = 20;
+                    float height = 40;
+                    if(m.getDucking()){
+                        height = 20;
+                    }
+                    drawRectangle((150+(m.getPosition() / 1000)*(585)),(245 + i * 110) - height - (m.getJumping() ? 25 : 0) ,width,height,0,1,0,0, 1);
+                }
+                for(Range r: x.range){
+                    float width = 20;
+                    float height = 40;
+                    if(r.getDucking()){
+                        height = 20;
+                    }
+                    drawRectangle((150+(r.getPosition() / 1000)*(585)),(245 + i * 110) - height - (r.getJumping() ? 25 : 0),width,height,1,0,0,0, 1);
+                }
+                for(Defense d: x.defense){
+                    float width = 20;
+                    float height = 40;
+                    drawRectangle((150+(d.getPosition() / 1000)*(585)),(245 + i * 110) - height,width,height,0,0,1,0, 1);
+                }
+                for(enemyUpper e: x.enemyUpper){
+                    float width = 20;
+                    float height = 40;
+                    drawRectangle((150+(e.getPosition() / 1000)*(585)),(245 + i * 110) - height,width,height,1,1,0,0, 1);
+                }
+                for(enemyLower e: x.enemyLower){
+                    float width = 20;
+                    float height = 40;
+                    drawRectangle((150+(e.getPosition() / 1000)*(585)),(245 + i * 110) - height,width,height,0,1,1,0, 1);
+                }
+                for(enemyMelee e: x.enemyMelee){
+                    float width = 20;
+                    float height = 40;
+                    drawRectangle((150+(e.getPosition() / 1000)*(585)),(245 + i * 110) - height,width,height,1,0,1,0, 1);
+                }
+                for (Collectible c : x.collectibles) {
+                    float width = 12;
+                    float height = 12;
+                    drawRectangle(150 + (c.getPosition() / 1000) * 585,(245 + i * 110) - height,width,height,1,0.8,0,0, 1);
+                }
+                for (Projectile p : x.projectiles) {
+                    if (!p.isActive()) {
+                        continue;
+                    }
+                    float width = 10;
+                    float height = 4;
+                    float y = 235 + i * 110;
+                    if (p.getHeight()) {
+                        y = 215 + i * 110;
+                    }
+                    drawRectangle(150 + (p.getPosition() / 1000) * 585,y,width, height,1,1,1,0, 1);
+                }
+            }
+            leftClick = leftPressed;
         }
         if(game.getPhase() == 3){ //paused (karam)
             
@@ -261,7 +420,8 @@ int main(){
         if(game.getPhase() == 5){ //defeat (karam)
             
         }        
-        /*STOP HERE*/
+        /*STOP*/
+
         glfwSwapBuffers(window);
 
     }
