@@ -336,6 +336,20 @@ int main()
     Sprite meleeJump = loadSprite(meleeDir + "jump_1.png");
     Sprite meleeDuck = loadSprite(meleeDir + "duck_1.png");
 
+    const std::string defenseDir = "src/gui/assets/characters/hulk/";
+    Sprite defenseIdle = loadSprite(defenseDir + "idle_1.png");
+    Sprite defenseAttack = loadSprite(defenseDir + "attack_1.png");
+
+    // Ranged, karam
+    const std::string rangeDir = "src/gui/assets/characters/iron_man/";
+    Sprite rangeWalk[4] = {
+        loadSprite(rangeDir + "walk_1.png"), loadSprite(rangeDir + "walk_2.png"),
+        loadSprite(rangeDir + "walk_3.png"), loadSprite(rangeDir + "walk_4.png")};
+    Sprite rangeAttack[4] = {
+        loadSprite(rangeDir + "attack_1.png"), loadSprite(rangeDir + "attack_2.png"),
+        loadSprite(rangeDir + "attack_3.png"), loadSprite(rangeDir + "attack_4.png")};
+    Sprite rangeJump = loadSprite(rangeDir + "jump_1.png");
+    Sprite rangeDuck = loadSprite(rangeDir + "duck_1.png");
     Game game;
     double prev = glfwGetTime();
     double curr = -1;
@@ -570,7 +584,7 @@ int main()
                     else
                         frame = meleeWalk[tick % 4];
 
-                    float scale = 0.7f;
+                    float scale = 0.5f;
                     float w = frame.width * scale;
                     float h = frame.height * scale;
 
@@ -587,23 +601,89 @@ int main()
 
                     drawTextInRectangle(std::to_string(m.getHealth()), left, top - 18, w, 16, 1, 1, 1, 1);
                 }
+                float ironNow = glfwGetTime();
+
                 for (Range r : x.range)
                 {
-                    float width = 20;
-                    float height = 40;
-                    if (r.getDucking())
+                    int shotFrame = -1;
+
+                    for (Projectile p : x.projectiles)
                     {
-                        height = 20;
+                        float distance = p.getPosition() - r.getPosition();
+
+                        if (p.isActive() && p.getVelocity() > 0 &&
+                            distance >= 0 && distance < 80)
+                        {
+                            shotFrame = int(distance / 20);
+                        }
                     }
-                    drawRectangle((150 + (r.getPosition() / 1000) * (585)), (245 + i * 110) - height - (r.getJumping() ? 25 : 0), width, height, 1, 0, 0, 0, 1);
-                    drawTextInRectangle(std::to_string(r.getHealth()), 150 + (r.getPosition() / 1000) * 585, (245 + i * 110) - height - (r.getJumping() ? 25 : 0) - 18, width, 16, 1, 1, 1, 1);
+
+                    Sprite frame;
+
+                    if (r.getJumping())
+                        frame = rangeJump;
+                    else if (r.getDucking())
+                        frame = rangeDuck;
+                    else if (shotFrame >= 0)
+                        frame = rangeAttack[shotFrame];
+                    else if (r.getBlocked())
+                        frame = rangeAttack[int(ironNow / 0.2f) % 4];
+                    else
+                        frame = rangeWalk[(int(ironNow / 0.15f) + i * 2) % 4];
+
+                    float scale = 0.7f;
+                    float w = frame.width * scale;
+                    float h = frame.height * scale;
+
+                    float left = 150 + (r.getPosition() / 1000.0f) * 585;
+                    float top = 245 + i * 110 - h;
+
+                    if (r.getJumping())
+                        top -= 25;
+
+                    float health = r.getHealth() / 5.0f;
+                    float color = 0.3f + 0.7f * health;
+
+                    drawRectangle(left, top, w, h, 1, color, color, frame.texture, 1);
+
+                    drawTextInRectangle(std::to_string(r.getHealth()), left, top - 18, w, 16, 1, 1, 1, 1);
                 }
+
+                int hulkTick = int(glfwGetTime() / 0.4f);
                 for (Defense d : x.defense)
                 {
-                    float width = 20;
-                    float height = 40;
-                    drawRectangle((150 + (d.getPosition() / 1000) * (585)), (245 + i * 110) - height, width, height, 0, 0, 1, 0, 1);
-                    drawTextInRectangle(std::to_string(d.getHealth()), 150 + (d.getPosition() / 1000) * 585, (245 + i * 110) - height - 18, width, 16, 1, 1, 1, 1);
+                    bool underAttack = false;
+
+                    for (enemyUpper e : x.enemyUpper)
+                        if (std::abs(e.getPosition() - d.getPosition()) <= 44.01f)
+                            underAttack = true;
+
+                    for (enemyLower e : x.enemyLower)
+                        if (std::abs(e.getPosition() - d.getPosition()) <= 44.01f)
+                            underAttack = true;
+
+                    for (enemyMelee e : x.enemyMelee)
+                        if (std::abs(e.getPosition() - d.getPosition()) <= 44.01f)
+                            underAttack = true;
+
+                    Sprite frame = defenseIdle;
+
+                    if (underAttack && hulkTick % 2 == 0)
+                        frame = defenseAttack;
+
+                    float scale = 0.7f;
+                    float w = frame.width * scale;
+                    float h = frame.height * scale;
+
+                    float left = 150 + (d.getPosition() / 1000.0f) * 585;
+                    float top = 245 + i * 110 - h;
+
+                    float health = d.getHealth() / 7.0f;
+                    float color = 0.3f + 0.7f * health;
+
+                    drawRectangle(left, top, w, h, 1, color, color, frame.texture, 1);
+
+                    drawTextInRectangle(std::to_string(d.getHealth()), left, top - 18, w, 16, 1, 1, 1, 1);
                 }
                 for (enemyUpper e : x.enemyUpper)
                 {
