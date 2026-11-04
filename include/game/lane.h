@@ -38,9 +38,13 @@ class Lane{
     bool breached = false;
     double timer = 0;
     double postureEnd = 0;
+    double nextEnemyShotTime = 0;
+    int nextUpperShooter = 0;
+    int nextLowerShooter = 0;
+    bool nextEnemyShotHigh = true;
     void moveCharacters(float time);
     void handleMelee(bool alliedAttack,bool enemyAttack);
-    void shootProjectiles();
+    void shootProjectiles(bool alliedAttack,bool enemyAttack);
     void handleProjectiles(float time);
     void removeDefeated();
     int collectRewards();

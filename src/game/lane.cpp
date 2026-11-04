@@ -2,8 +2,16 @@
 #include <algorithm>
 #include <cmath>
 
+namespace {
+constexpr double postureDuration = 1;
+constexpr double enemyShotInterval = 4;
+constexpr double laneShotStagger = 0.6;
+constexpr float enemyProjectileSpeed = 150;
+}
+
 Lane::Lane(int index){
     this->index=index;
+    nextEnemyShotTime=2+index*laneShotStagger;
 }
 
 void Lane::addMelee(Melee melee){
@@ -45,7 +53,7 @@ void Lane::jumpPlayers(){
     for(int i = 0 ; i < range.size() ; i++){
         range[i].jump();
     }
-    postureEnd=timer+0.2;
+    postureEnd=timer+postureDuration;
 }
 
 void Lane::duckPlayers(){
@@ -55,7 +63,7 @@ void Lane::duckPlayers(){
     for(int i = 0 ; i < range.size() ; i++){
         range[i].duck();
     }
-    postureEnd=timer+0.2;
+    postureEnd=timer+postureDuration;
 }
 
 int Lane::getEnemyCount(){
@@ -108,7 +116,9 @@ int Lane::update(float time){
         // Everyone follows the same clock; there are no character timers.
         bool alliedAttack=previous==0 || int((timer+0.00001)/0.8)>int((previous+0.00001)/0.8);
         bool enemyAttack=previous==0 || int((timer+0.00001)/1.0)>int((previous+0.00001)/1.0);
-        bool rangedAttack=int((timer+0.00001)/1.6)>int((previous+0.00001)/1.6);
+        bool alliedRangedAttack=int((timer+0.00001)/1.6)>int((previous+0.00001)/1.6);
+        bool enemyRangedAttack=timer+0.00001>=nextEnemyShotTime;
+        if(enemyRangedAttack)nextEnemyShotTime+=enemyShotInterval;
         if(postureEnd>0 && timer+0.00001>=postureEnd){
             for(auto& player:melee)player.resetPosture();
             for(auto& player:range)player.resetPosture();
@@ -117,7 +127,7 @@ int Lane::update(float time){
         moveCharacters(step);
         if(enemyWin())break;
         handleMelee(alliedAttack,enemyAttack);
-        if(rangedAttack)shootProjectiles();
+        if(alliedRangedAttack || enemyRangedAttack)shootProjectiles(alliedRangedAttack,enemyRangedAttack);
         handleProjectiles(step);
         removeDefeated();
         collected+=collectRewards();
@@ -378,15 +388,37 @@ void Lane::handleMelee(bool alliedAttack,bool enemyAttack){
     for(int i=0;i<int(enemyLower.size());i++)enemyLower[i].damage(lowerDamage[i]);
     for(int i=0;i<int(enemyMelee.size());i++)enemyMelee[i].damage(hardDamage[i]);
 }
-void Lane::shootProjectiles(){
-    for(auto& player:range){
-        if(player.getHealth()>0)projectiles.emplace_back(player.getPosition(),260,player.getDamage(),false);
+void Lane::shootProjectiles(bool alliedAttack,bool enemyAttack){
+    if(alliedAttack){
+        for(auto& player:range){
+            if(player.getHealth()>0)projectiles.emplace_back(player.getPosition(),260,player.getDamage(),false);
+        }
     }
-    for(auto& enemy:enemyUpper){
-        if(enemy.getHealth()>0)projectiles.emplace_back(enemy.getPosition(),-260,enemy.getDamage(),true);
+    if(!enemyAttack)return;
+
+    // Keep each lane readable: finish one incoming shot before firing another.
+    for(auto& projectile:projectiles){
+        if(projectile.isActive() && projectile.getVelocity()<0)return;
     }
-    for(auto& enemy:enemyLower){
-        if(enemy.getHealth()>0)projectiles.emplace_back(enemy.getPosition(),-260,enemy.getDamage(),false);
+
+    // Rotate shooters and alternate high/low shots when both types are alive.
+    auto shootEnemy=[&](auto& enemies,int& nextShooter,bool high){
+        int count=int(enemies.size());
+        for(int offset=0;offset<count;++offset){
+            int shooter=(nextShooter+offset)%count;
+            auto& enemy=enemies[shooter];
+            if(enemy.getHealth()<=0)continue;
+            projectiles.emplace_back(enemy.getPosition(),-enemyProjectileSpeed,enemy.getDamage(),high);
+            nextShooter=(shooter+1)%count;
+            nextEnemyShotHigh=!high;
+            return true;
+        }
+        return false;
+    };
+    if(nextEnemyShotHigh){
+        if(!shootEnemy(enemyUpper,nextUpperShooter,true))shootEnemy(enemyLower,nextLowerShooter,false);
+    }else{
+        if(!shootEnemy(enemyLower,nextLowerShooter,false))shootEnemy(enemyUpper,nextUpperShooter,true);
     }
 }
 float Lane::shotDistance(float oldPosition,float newPosition,float targetPosition,float radius){

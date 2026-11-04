@@ -62,7 +62,7 @@ void Game::spawnEnemy(){
 void Game::step(float time){
     for(auto& lane:lanes)if(lane.enemyWin()){phase=5;return;}
     timer+=time;spawnTimer+=time;
-    if(enemiesSpawned<int(waveOrder.size()) && spawnTimer>=4){spawnTimer-=4;spawnEnemy();}
+    if(enemiesSpawned<int(waveOrder.size()) && spawnTimer>=6){spawnTimer-=6;spawnEnemy();}
     for(auto& lane:lanes){
         int collected=lane.update(time);
         if(lane.enemyWin()){phase=5;return;}

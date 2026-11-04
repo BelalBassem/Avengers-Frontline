@@ -3,8 +3,11 @@
 #include <glfw3.h>
 #include <iostream>
 #include <stdexcept>
+#include <cmath>
 #define STB_IMAGE_IMPLEMENTATION
 #include "stb_image.h"
+#include <string>
+#include "stb_easy_font.h"
 
 int g_screenWidth = 800;
 int g_screenHeight = 600;
@@ -71,18 +74,30 @@ GLuint compileShader(GLenum type, const char* source)
     return shader;
 }
 
-GLuint loadTexture(const char* path) {
+GLuint loadTexture(const char* path, int sourceY = 0, int sourceHeight = 0) {
     int width, height, channels;
     unsigned char* pixels = stbi_load(path, &width, &height, &channels, STBI_rgb_alpha);
     if (!pixels) {
         std::cerr << "Could not load: " << path << '\n';
         throw std::runtime_error("Image loading failed");
     }
+    if (sourceHeight == 0) {
+        sourceHeight = height;
+    }
+    if (sourceY < 0 || sourceHeight <= 0 || sourceY + sourceHeight > height) {
+        stbi_image_free(pixels);
+        throw std::runtime_error("Invalid texture region");
+    }
     GLuint texture;
     glGenTextures(1, &texture);
     glBindTexture(GL_TEXTURE_2D, texture);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-    glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,width, height,0,GL_RGBA,GL_UNSIGNED_BYTE,pixels);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    // A source region lets the banner use just the printed strip of its image.
+    glPixelStorei(GL_UNPACK_ROW_LENGTH, width);
+    glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,width,sourceHeight,0,GL_RGBA,GL_UNSIGNED_BYTE,pixels + sourceY * width * 4);
+    glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
     stbi_image_free(pixels);
     return texture;
 }
@@ -117,21 +132,25 @@ void setupRectangle(){
     glBindVertexArray(0);
 }
 
-void drawRectangle(float x, float y,float width, float height, float red, float green, float blue, GLuint texture, float alpha = 1) {
+void drawRectangle(float x, float y,float width, float height, float red, float green, float blue, GLuint texture, float alpha = 1, float angleDegrees = 0) {
     if (g_screenWidth <= 0 || g_screenHeight <= 0) {
         return;
     }
 
     float screenWidth = static_cast<float>(g_screenWidth);
     float screenHeight = static_cast<float>(g_screenHeight);
+    float radians = angleDegrees * 3.14159265 / 180;
+    float cosine = std::cos(radians);
+    float sine = std::sin(radians);
+    float originX = x + width / 2 - cosine * width / 2 + sine * height / 2;
+    float originY = y + height / 2 - sine * width / 2 - cosine * height / 2;
 
-    // Each group below is one column of the matrix.
     float transform[] = {
-        2 * width / screenWidth, 0, 0, 0,
-        0, -2 * height / screenHeight, 0, 0,
+        2 * cosine * width / screenWidth, -2 * sine * width / screenHeight, 0, 0,
+        -2 * sine * height / screenWidth, -2 * cosine * height / screenHeight, 0, 0,
         0, 0, 1, 0,
-        2 * x / screenWidth - 1,
-        1 - 2 * y / screenHeight,
+        2 * originX / screenWidth - 1,
+        1 - 2 * originY / screenHeight,
         0, 1
     };
 
@@ -166,6 +185,48 @@ void drawRectangle(float x, float y,float width, float height, float red, float 
     glBindVertexArray(0);
 }
 
+
+// The vertex format produced by stb_easy_font.
+struct TextVertex {
+    float x, y, z;
+    unsigned char color[4];
+};
+
+void drawText(std::string text,float x, float y,float scale,float red, float green, float blue) {
+    if (text.empty() || scale <= 0) {
+        return;
+    }
+
+    TextVertex vertices[4096];
+
+    int quadCount = stb_easy_font_print(0, 0,text.data(),nullptr,vertices,sizeof(vertices));
+
+    for (int i = 0; i < quadCount; i++) {
+        const TextVertex& topLeft = vertices[i * 4];
+        const TextVertex& bottomRight = vertices[i * 4 + 2];
+
+        drawRectangle(
+            x + topLeft.x * scale,
+            y + topLeft.y * scale,
+            (bottomRight.x - topLeft.x) * scale,
+            (bottomRight.y - topLeft.y) * scale,
+            red, green, blue,
+            0, 1
+        );
+    }
+}
+
+void drawTextInRectangle(std::string text,float x, float y,float width, float height,float scale,float red, float green, float blue) {
+    float textWidth =
+        stb_easy_font_width(text.data()) * scale;
+
+    float textHeight =
+        stb_easy_font_height(text.data()) * scale;
+
+    drawText(text,x + (width - textWidth) / 2,y + (height - textHeight) / 2,scale,red, green, blue);
+}
+
+
 int main(){
     if(!glfwInit()){
         return -1;
@@ -193,6 +254,15 @@ int main(){
     setupRectangle();
     GLuint mainMenu = loadTexture("src/gui/assets/mainMenu.png");
     GLuint battleArena = loadTexture("src/gui/assets/playingField.png");
+    GLuint creditToken = loadTexture("src/gui/assets/credit_token.png");
+    // Environment textures are loaded once, then reused every frame.
+    GLuint arcReactor = loadTexture("src/gui/assets/environment/arc_reactor_cutout.png");
+    GLuint avengersBanner = loadTexture("src/gui/assets/environment/avengers_banner_source.jpg", 216, 170);
+    GLuint ultronDecoration = loadTexture("src/gui/assets/environment/ultron_cutout.png");
+    GLuint captainShield = loadTexture("src/gui/assets/environment/captain_shield_cutout.png");
+    GLuint mjolnir = loadTexture("src/gui/assets/environment/mjolnir_cutout.png");
+    GLuint ironManHelmet = loadTexture("src/gui/assets/environment/iron_man_helmet_cutout.png");
+    GLuint tesseract = loadTexture("src/gui/assets/environment/tesseract_cutout.png");
 
 
     Game game;
@@ -229,21 +299,23 @@ int main(){
             } else {
                 drawRectangle(280, 300, 240, 45, 0.2, 0.6, 1, 0, 1); 
             }
+            drawTextInRectangle("Start" , 280,300,240,45,2,0,0,0);
 
             if (optionsHovered) {
                 drawRectangle(280, 375, 240, 45, 1, 0, 0, 0, 1); 
             } else {
                 drawRectangle(280, 375, 240, 45, 0.2, 0.6, 1, 0, 1); 
             }
+            drawTextInRectangle("Options" , 280,375,240,45,2,0,0,0);
             
             if (exitHovered) {
                 drawRectangle(280, 450, 240, 45, 1, 0, 0, 0, 1); 
             } else {
                 drawRectangle(280, 450, 240, 45, 0.2, 0.6, 1, 0, 1); 
             }
+            drawTextInRectangle("Exit" , 280,450,240,45,2,0,0,0);
 
             if (exitHovered && glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS) {
-
                 glfwSetWindowShouldClose(window, true);
             }
 
@@ -252,9 +324,11 @@ int main(){
             }
            
         }
+
         if(game.getPhase() == 1){ //intro (azar)
 
         }
+
         if(game.getPhase() == 2){ //playing (belal)
             bool escapePressed = glfwGetKey(window, GLFW_KEY_ESCAPE) == GLFW_PRESS;
             bool upPressed = glfwGetKey(window , GLFW_KEY_UP) == GLFW_PRESS || glfwGetKey(window, GLFW_KEY_W) == GLFW_PRESS;
@@ -280,6 +354,18 @@ int main(){
             downButton = downPressed;
             
             drawRectangle(0,0,g_screenWidth, g_screenHeight, 1,1,1, battleArena, 1.0);
+            // Environmental decorations, drawn behind the HUD and game objects.
+            drawRectangle(0, 190, 130, 74, 1, 1, 1, arcReactor, 1);
+            drawRectangle(160, 113, 210, 59.5, 1, 1, 1, avengersBanner, 1);
+            drawRectangle(710, 470, 52, 79.2, 1, 1, 1, ultronDecoration, 1, 65);
+            drawRectangle(350, 485, 52, 34, 1, 1, 1, captainShield, 1, -12);
+            drawRectangle(490, 540, 78, 40.6, 1, 1, 1, mjolnir, 1, -8);
+            drawRectangle(215, 531, 34, 54.8, 1, 1, 1, ironManHelmet, 1, -10);
+            drawRectangle(642, 529, 45, 40.2, 1, 1, 1, tesseract, 1);
+            // Gameplay HUD.
+            drawRectangle(g_screenWidth - 260, 20, 240, 45, 0.2, 0.6, 1, 0, 1);
+            drawRectangle(g_screenWidth - 250, 29, 32, 26.5, 1, 1, 1, creditToken, 1);
+            drawTextInRectangle("Credits: " + std::to_string(game.getMoney()), g_screenWidth - 210, 20, 180, 45, 2, 0, 0, 0);
             double mouseX,mouseY;
             glfwGetCursorPos(window, &mouseX, &mouseY);
 
@@ -301,6 +387,7 @@ int main(){
             else {
                 drawRectangle(20, 20, 80, 90, 0.4, 0.4, 0.4, 0, 1);
             }
+            drawTextInRectangle("Melee", 20, 20, 80, 90, 1.5, 0, 0, 0);
 
             if (game.isUnlocked(1)) {
                 if (rangeHovered) {
@@ -316,6 +403,7 @@ int main(){
             else {
                 drawRectangle(110, 20, 80, 90, 0.4, 0.4, 0.4, 0, 1);
             }
+            drawTextInRectangle("Ranged", 110, 20, 80, 90, 1.5, 0, 0, 0);
 
             if (game.isUnlocked(2)) {
                 if (defenseHovered) {
@@ -331,6 +419,7 @@ int main(){
             else {
                 drawRectangle(200, 20, 80, 90, 0.4, 0.4, 0.4, 0, 1);
             }
+            drawTextInRectangle("Defense", 200, 20, 80, 90, 1.5, 0, 0, 0);
 
             for(int i = 0 ; i <= 2; i++){
                 Lane x = game.getLane(i);
@@ -362,6 +451,7 @@ int main(){
                         height = 20;
                     }
                     drawRectangle((150+(m.getPosition() / 1000)*(585)),(245 + i * 110) - height - (m.getJumping() ? 25 : 0) ,width,height,0,1,0,0, 1);
+                    drawTextInRectangle(std::to_string(m.getHealth()),150 + (m.getPosition() / 1000) * 585,(245 + i * 110) - height - (m.getJumping() ? 25 : 0) - 18,width,16,1,1,1,1);
                 }
                 for(Range r: x.range){
                     float width = 20;
@@ -370,31 +460,36 @@ int main(){
                         height = 20;
                     }
                     drawRectangle((150+(r.getPosition() / 1000)*(585)),(245 + i * 110) - height - (r.getJumping() ? 25 : 0),width,height,1,0,0,0, 1);
+                    drawTextInRectangle(std::to_string(r.getHealth()),150 + (r.getPosition() / 1000) * 585,(245 + i * 110) - height - (r.getJumping() ? 25 : 0) - 18,width,16,1,1,1,1);
                 }
                 for(Defense d: x.defense){
                     float width = 20;
                     float height = 40;
                     drawRectangle((150+(d.getPosition() / 1000)*(585)),(245 + i * 110) - height,width,height,0,0,1,0, 1);
+                    drawTextInRectangle(std::to_string(d.getHealth()),150 + (d.getPosition() / 1000) * 585,(245 + i * 110) - height - 18,width,16,1,1,1,1);
                 }
                 for(enemyUpper e: x.enemyUpper){
                     float width = 20;
                     float height = 40;
                     drawRectangle((150+(e.getPosition() / 1000)*(585)),(245 + i * 110) - height,width,height,1,1,0,0, 1);
+                    drawTextInRectangle(std::to_string(e.getHealth()),150 + (e.getPosition() / 1000) * 585,(245 + i * 110) - height - 18,width,16,1,1,1,1);
                 }
                 for(enemyLower e: x.enemyLower){
                     float width = 20;
                     float height = 40;
                     drawRectangle((150+(e.getPosition() / 1000)*(585)),(245 + i * 110) - height,width,height,0,1,1,0, 1);
+                    drawTextInRectangle(std::to_string(e.getHealth()),150 + (e.getPosition() / 1000) * 585,(245 + i * 110) - height - 18,width,16,1,1,1,1);
                 }
                 for(enemyMelee e: x.enemyMelee){
                     float width = 20;
                     float height = 40;
                     drawRectangle((150+(e.getPosition() / 1000)*(585)),(245 + i * 110) - height,width,height,1,0,1,0, 1);
+                    drawTextInRectangle(std::to_string(e.getHealth()),150 + (e.getPosition() / 1000) * 585,(245 + i * 110) - height - 18,width,16,1,1,1,1);
                 }
                 for (Collectible c : x.collectibles) {
-                    float width = 12;
-                    float height = 12;
-                    drawRectangle(150 + (c.getPosition() / 1000) * 585,(245 + i * 110) - height,width,height,1,0.8,0,0, 1);
+                    float width = 20;
+                    float height = 16.6;
+                    drawRectangle(150 + (c.getPosition() / 1000) * 585,(245 + i * 110) - height,width,height,1,1,1,creditToken, 1);
                 }
                 for (Projectile p : x.projectiles) {
                     if (!p.isActive()) {
@@ -411,25 +506,30 @@ int main(){
             }
             leftClick = leftPressed;
         }
+
         if(game.getPhase() == 3){ //paused (karam)
             
         }
+
         if(game.getPhase() == 4){ //victory (mazen)
             double mouseX, mouseY;
             glfwGetCursorPos(window, &mouseX, &mouseY);
             bool mainMenuHovered = mouseX >= 50 && mouseX <= 350 && mouseY >= 500 && mouseY <= 560;
             bool restartHovered = mouseX >= 450 && mouseX <= 750 && mouseY >= 500 && mouseY <= 560;
             drawRectangle(0, 0, g_screenWidth, g_screenHeight, 1, 1, 1, mainMenu);
+            drawTextInRectangle("Victory!", 200, 150, 400, 80, 4, 0, 0, 0);
             if (mainMenuHovered) {
                 drawRectangle(50, 500, 300, 60, 1, 0, 0, 0);
             } else {
                 drawRectangle(50, 500, 300, 60, 0.2f, 0.6f, 1.0f, 0);
             }
+            drawTextInRectangle("Main Menu", 50, 500, 300, 60, 2, 0, 0, 0);
             if (restartHovered) {
                 drawRectangle(450, 500, 300, 60, 1, 0, 0, 0);
             } else {
                 drawRectangle(450, 500, 300, 60, 0.2f, 0.6f, 1.0f, 0);
             }
+            drawTextInRectangle("Restart", 450, 500, 300, 60, 2, 0, 0, 0);
 
             if(mainMenuHovered && glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS) {
                 game.mainMenu();
@@ -445,17 +545,20 @@ int main(){
             bool mainMenuHovered = mouseX >= 50 && mouseX <= 350 && mouseY >= 500 && mouseY <= 560;
             bool restartHovered = mouseX >= 450 && mouseX <= 750 && mouseY >= 500 && mouseY <= 560;
             drawRectangle(0, 0, g_screenWidth, g_screenHeight, 1, 1, 1, mainMenu);
+            drawTextInRectangle("Defeat", 200, 150, 400, 80, 4, 0, 0, 0);
               
             if (mainMenuHovered) {
                 drawRectangle(50, 500, 300, 60, 1, 0, 0, 0);
             } else {
                 drawRectangle(50, 500, 300, 60, 0.2f, 0.6f, 1.0f, 0);
             }
+            drawTextInRectangle("Main Menu", 50, 500, 300, 60, 2, 0, 0, 0);
             if (restartHovered) {
                 drawRectangle(450, 500, 300, 60, 1, 0, 0, 0);
             } else {
                 drawRectangle(450, 500, 300, 60, 0.2f, 0.6f, 1.0f, 0);
             }
+            drawTextInRectangle("Restart", 450, 500, 300, 60, 2, 0, 0, 0);
 
             if(mainMenuHovered && glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS) {
               game.mainMenu();
@@ -471,6 +574,9 @@ int main(){
 
     }
 
+    GLuint environmentTextures[] = {arcReactor, avengersBanner, ultronDecoration, captainShield, mjolnir, ironManHelmet, tesseract};
+    glDeleteTextures(7, environmentTextures);
+    glDeleteTextures(1, &creditToken);
     glfwDestroyWindow(window);
     glfwTerminate();
     return 0;
