@@ -1,7 +1,7 @@
 #include "game/enemyUpper.h"
 
 enemyUpper::enemyUpper(){
-    position = 0.0f;
+    position = 0.0;
 }
 
 int enemyUpper::getHealth(){

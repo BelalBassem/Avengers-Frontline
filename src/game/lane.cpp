@@ -109,7 +109,7 @@ int Lane::update(float time){
     if(!std::isfinite(time) || time<=0 || enemyWin())return 0;
     int collected=0;
     while(time>0 && !enemyWin()){
-        float step=std::min(time,1.0f/60);
+        float step=std::min<float>(time,1.0/60);
         time-=step;
         double previous=timer;
         timer+=step;
@@ -135,14 +135,14 @@ int Lane::update(float time){
     return collected;
 }
 float Lane::stopPlayer(float oldPosition,float newPosition,float enemyPosition,float distance){
-    if(std::abs(enemyPosition-oldPosition)<=distance+0.001f)return oldPosition;
+    if(std::abs(enemyPosition-oldPosition)<=distance+0.001)return oldPosition;
     if(enemyPosition>oldPosition && enemyPosition-newPosition<distance){
         return std::max(oldPosition,enemyPosition-distance);
     }
     return newPosition;
 }
 float Lane::stopEnemy(float oldPosition,float newPosition,float playerPosition,float distance){
-    if(std::abs(oldPosition-playerPosition)<=distance+0.001f)return oldPosition;
+    if(std::abs(oldPosition-playerPosition)<=distance+0.001)return oldPosition;
     if(playerPosition<oldPosition && newPosition-playerPosition<distance){
         return std::min(oldPosition,playerPosition+distance);
     }
@@ -157,7 +157,7 @@ void Lane::moveCharacters(float time){
     for(auto& player:melee){
         if(player.getHealth()<=0)continue;
         float oldPosition=player.getPosition();
-        float newPosition=std::min(1000.0f,oldPosition+45*time);
+        float newPosition=std::min<float>(1000.0,oldPosition+45*time);
         for(auto& enemy:enemyUpper){
             if(enemy.getHealth()>0)newPosition=stopPlayer(oldPosition,newPosition,enemy.getPosition(),36);
         }
@@ -172,7 +172,7 @@ void Lane::moveCharacters(float time){
     for(auto& player:range){
         if(player.getHealth()<=0)continue;
         float oldPosition=player.getPosition();
-        float newPosition=std::min(1000.0f,oldPosition+45*time);
+        float newPosition=std::min<float>(1000.0,oldPosition+45*time);
         for(auto& enemy:enemyUpper){
             if(enemy.getHealth()>0)newPosition=stopPlayer(oldPosition,newPosition,enemy.getPosition(),36);
         }
@@ -187,7 +187,7 @@ void Lane::moveCharacters(float time){
     for(auto& enemy:enemyUpper){
         if(enemy.getHealth()<=0)continue;
         float oldPosition=enemy.getPosition();
-        float newPosition=std::max(0.0f,oldPosition-25*time);
+        float newPosition=std::max<float>(0.0,oldPosition-25*time);
         for(auto& player:melee){
             if(player.getHealth()>0)newPosition=stopEnemy(oldPosition,newPosition,player.getPosition(),36);
         }
@@ -202,7 +202,7 @@ void Lane::moveCharacters(float time){
     for(auto& enemy:enemyLower){
         if(enemy.getHealth()<=0)continue;
         float oldPosition=enemy.getPosition();
-        float newPosition=std::max(0.0f,oldPosition-25*time);
+        float newPosition=std::max<float>(0.0,oldPosition-25*time);
         for(auto& player:melee){
             if(player.getHealth()>0)newPosition=stopEnemy(oldPosition,newPosition,player.getPosition(),36);
         }
@@ -217,7 +217,7 @@ void Lane::moveCharacters(float time){
     for(auto& enemy:enemyMelee){
         if(enemy.getHealth()<=0)continue;
         float oldPosition=enemy.getPosition();
-        float newPosition=std::max(0.0f,oldPosition-40*time);
+        float newPosition=std::max<float>(0.0,oldPosition-40*time);
         for(auto& player:melee){
             if(player.getHealth()>0)newPosition=stopEnemy(oldPosition,newPosition,player.getPosition(),36);
         }
@@ -233,19 +233,19 @@ void Lane::moveCharacters(float time){
     for(auto& player:melee){
         if(player.getHealth()<=0)continue;
         for(auto& enemy:enemyUpper){
-            if(enemy.getHealth()>0 && std::abs(player.getPosition()-enemy.getPosition())<=36.01f){
+            if(enemy.getHealth()>0 && std::abs(player.getPosition()-enemy.getPosition())<=36.01){
                 player.setBlocked(true);
                 enemy.setBlocked(true);
             }
         }
         for(auto& enemy:enemyLower){
-            if(enemy.getHealth()>0 && std::abs(player.getPosition()-enemy.getPosition())<=36.01f){
+            if(enemy.getHealth()>0 && std::abs(player.getPosition()-enemy.getPosition())<=36.01){
                 player.setBlocked(true);
                 enemy.setBlocked(true);
             }
         }
         for(auto& enemy:enemyMelee){
-            if(enemy.getHealth()>0 && std::abs(player.getPosition()-enemy.getPosition())<=36.01f){
+            if(enemy.getHealth()>0 && std::abs(player.getPosition()-enemy.getPosition())<=36.01){
                 player.setBlocked(true);
                 enemy.setBlocked(true);
             }
@@ -254,19 +254,19 @@ void Lane::moveCharacters(float time){
     for(auto& player:range){
         if(player.getHealth()<=0)continue;
         for(auto& enemy:enemyUpper){
-            if(enemy.getHealth()>0 && std::abs(player.getPosition()-enemy.getPosition())<=36.01f){
+            if(enemy.getHealth()>0 && std::abs(player.getPosition()-enemy.getPosition())<=36.01){
                 player.setBlocked(true);
                 enemy.setBlocked(true);
             }
         }
         for(auto& enemy:enemyLower){
-            if(enemy.getHealth()>0 && std::abs(player.getPosition()-enemy.getPosition())<=36.01f){
+            if(enemy.getHealth()>0 && std::abs(player.getPosition()-enemy.getPosition())<=36.01){
                 player.setBlocked(true);
                 enemy.setBlocked(true);
             }
         }
         for(auto& enemy:enemyMelee){
-            if(enemy.getHealth()>0 && std::abs(player.getPosition()-enemy.getPosition())<=36.01f){
+            if(enemy.getHealth()>0 && std::abs(player.getPosition()-enemy.getPosition())<=36.01){
                 player.setBlocked(true);
                 enemy.setBlocked(true);
             }
@@ -275,17 +275,17 @@ void Lane::moveCharacters(float time){
     for(auto& player:defense){
         if(player.getHealth()<=0)continue;
         for(auto& enemy:enemyUpper){
-            if(enemy.getHealth()>0 && std::abs(player.getPosition()-enemy.getPosition())<=44.01f){
+            if(enemy.getHealth()>0 && std::abs(player.getPosition()-enemy.getPosition())<=44.01){
                 enemy.setBlocked(true);
             }
         }
         for(auto& enemy:enemyLower){
-            if(enemy.getHealth()>0 && std::abs(player.getPosition()-enemy.getPosition())<=44.01f){
+            if(enemy.getHealth()>0 && std::abs(player.getPosition()-enemy.getPosition())<=44.01){
                 enemy.setBlocked(true);
             }
         }
         for(auto& enemy:enemyMelee){
-            if(enemy.getHealth()>0 && std::abs(player.getPosition()-enemy.getPosition())<=44.01f){
+            if(enemy.getHealth()>0 && std::abs(player.getPosition()-enemy.getPosition())<=44.01){
                 enemy.setBlocked(true);
             }
         }
@@ -308,7 +308,7 @@ void Lane::handleMelee(bool alliedAttack,bool enemyAttack){
             for(int i=0;i<int(enemyUpper.size());i++){
                 if(enemyUpper[i].getHealth()<=0)continue;
                 float position=enemyUpper[i].getPosition();
-                if(std::abs(position-player.getPosition())>36.01f)continue;
+                if(std::abs(position-player.getPosition())>36.01)continue;
                 if(targetIndex==-1 || position<closest){
                     targetType=0;
                     targetIndex=i;
@@ -318,7 +318,7 @@ void Lane::handleMelee(bool alliedAttack,bool enemyAttack){
             for(int i=0;i<int(enemyLower.size());i++){
                 if(enemyLower[i].getHealth()<=0)continue;
                 float position=enemyLower[i].getPosition();
-                if(std::abs(position-player.getPosition())>36.01f)continue;
+                if(std::abs(position-player.getPosition())>36.01)continue;
                 if(targetIndex==-1 || position<closest){
                     targetType=1;
                     targetIndex=i;
@@ -328,7 +328,7 @@ void Lane::handleMelee(bool alliedAttack,bool enemyAttack){
             for(int i=0;i<int(enemyMelee.size());i++){
                 if(enemyMelee[i].getHealth()<=0)continue;
                 float position=enemyMelee[i].getPosition();
-                if(std::abs(position-player.getPosition())>36.01f)continue;
+                if(std::abs(position-player.getPosition())>36.01)continue;
                 if(targetIndex==-1 || position<closest){
                     targetType=2;
                     targetIndex=i;
@@ -349,7 +349,7 @@ void Lane::handleMelee(bool alliedAttack,bool enemyAttack){
             for(int i=0;i<int(melee.size());i++){
                 if(melee[i].getHealth()<=0)continue;
                 float position=melee[i].getPosition();
-                if(std::abs(position-enemy.getPosition())>36.01f)continue;
+                if(std::abs(position-enemy.getPosition())>36.01)continue;
                 if(targetIndex==-1 || position+18>front){
                     targetType=0;
                     targetIndex=i;
@@ -359,7 +359,7 @@ void Lane::handleMelee(bool alliedAttack,bool enemyAttack){
             for(int i=0;i<int(range.size());i++){
                 if(range[i].getHealth()<=0)continue;
                 float position=range[i].getPosition();
-                if(std::abs(position-enemy.getPosition())>36.01f)continue;
+                if(std::abs(position-enemy.getPosition())>36.01)continue;
                 if(targetIndex==-1 || position+18>front){
                     targetType=1;
                     targetIndex=i;
@@ -369,7 +369,7 @@ void Lane::handleMelee(bool alliedAttack,bool enemyAttack){
             for(int i=0;i<int(defense.size());i++){
                 if(defense[i].getHealth()<=0)continue;
                 float position=defense[i].getPosition();
-                if(std::abs(position-enemy.getPosition())>44.01f)continue;
+                if(std::abs(position-enemy.getPosition())>44.01)continue;
                 if(targetIndex==-1 || position+26>=front){
                     targetType=2;
                     targetIndex=i;
@@ -425,8 +425,8 @@ float Lane::shotDistance(float oldPosition,float newPosition,float targetPositio
     float left=targetPosition-radius;
     float right=targetPosition+radius;
     if(std::max(oldPosition,newPosition)<left || std::min(oldPosition,newPosition)>right)return -1;
-    if(newPosition>=oldPosition)return std::max(0.0f,left-oldPosition);
-    return std::max(0.0f,oldPosition-right);
+    if(newPosition>=oldPosition)return std::max<float>(0.0,left-oldPosition);
+    return std::max<float>(0.0,oldPosition-right);
 }
 void Lane::handleProjectiles(float time){
     for(auto& projectile:projectiles){

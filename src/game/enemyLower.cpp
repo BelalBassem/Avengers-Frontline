@@ -1,7 +1,7 @@
 #include "game/enemyLower.h"
 
 enemyLower::enemyLower(){
-    position = 0.0f;
+    position = 0.0;
 }
 
 int enemyLower::getHealth(){

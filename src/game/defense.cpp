@@ -1,7 +1,7 @@
 #include "game/defense.h"
 
 Defense::Defense(){
-    position = 0.0f;
+    position = 0.0;
 }
 
 int Defense::getHealth(){

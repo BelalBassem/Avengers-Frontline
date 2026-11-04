@@ -1,7 +1,7 @@
 #include "game/range.h"
 
 Range::Range(){
-    position = 0.0f;
+    position = 0.0;
 }
 
 int Range::getHealth(){
