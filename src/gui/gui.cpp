@@ -350,6 +350,25 @@ int main()
         loadSprite(rangeDir + "attack_3.png"), loadSprite(rangeDir + "attack_4.png")};
     Sprite rangeJump = loadSprite(rangeDir + "jump_1.png");
     Sprite rangeDuck = loadSprite(rangeDir + "duck_1.png");
+
+    const std::string enemyLowerDir = "src/gui/assets/characters/doombot/";
+    Sprite enemyLowerWalk[1] = {loadSprite(enemyLowerDir + "walk_1.png")};
+    Sprite enemyLowerShoot[2] = {
+        loadSprite(enemyLowerDir + "attack_low_1.png"), loadSprite(enemyLowerDir + "attack_low_2.png")};
+
+    const std::string enemyUpperDir = "src/gui/assets/characters/magneto/";
+    Sprite enemyUpperWalk[1] = {loadSprite(enemyUpperDir + "float_1.png")};
+    Sprite enemyUpperShoot[4] = {
+        loadSprite(enemyUpperDir + "attack_1.png"), loadSprite(enemyUpperDir + "attack_2.png"),
+        loadSprite(enemyUpperDir + "attack_3.png"), loadSprite(enemyUpperDir + "attack_4.png")};
+
+    const std::string enemyMeleeDir = "src/gui/assets/characters/thanos/";
+    Sprite enemyMeleeWalk[2] = {
+        loadSprite(enemyMeleeDir + "walk_1.png"), loadSprite(enemyMeleeDir + "walk_2.png")};
+    Sprite enemyMeleeAttack[3] = {
+        loadSprite(enemyMeleeDir + "attack_1.png"), loadSprite(enemyMeleeDir + "attack_2.png"),
+        loadSprite(enemyMeleeDir + "attack_3.png")};
+
     Game game;
     double prev = glfwGetTime();
     double curr = -1;
@@ -466,6 +485,8 @@ int main()
             drawRectangle(215, 531, 34, 54.8, 1, 1, 1, ironManHelmet, 1, -10);
             drawRectangle(642, 529, 45, 40.2, 1, 1, 1, tesseract, 1);
             // Gameplay HUD.
+            drawRectangle(g_screenWidth - 420, 20, 150, 45, 0.2, 0.6, 1, 0, 1);
+            drawTextInRectangle("Wave " + std::to_string(game.getWave()) + "/3", g_screenWidth - 420, 20, 150, 45, 2, 0, 0, 0);
             drawRectangle(g_screenWidth - 260, 20, 240, 45, 0.2, 0.6, 1, 0, 1);
             drawRectangle(g_screenWidth - 250, 29, 32, 26.5, 1, 1, 1, creditToken, 1);
             drawTextInRectangle("Credits: " + std::to_string(game.getMoney()), g_screenWidth - 210, 20, 180, 45, 2, 0, 0, 0);
@@ -589,7 +610,7 @@ int main()
                     float h = frame.height * scale;
 
                     float left = 150 + (m.getPosition() / 1000.0f) * 585;
-                    float top = 245 + i * 110 - h;
+                    float top = 255 + i * 110 - h;
 
                     if (m.getJumping())
                         top -= 25;
@@ -687,24 +708,69 @@ int main()
                 }
                 for (enemyUpper e : x.enemyUpper)
                 {
-                    float width = 20;
-                    float height = 40;
-                    drawRectangle((150 + (e.getPosition() / 1000) * (585)), (245 + i * 110) - height, width, height, 1, 1, 0, 0, 1);
-                    drawTextInRectangle(std::to_string(e.getHealth()), 150 + (e.getPosition() / 1000) * 585, (245 + i * 110) - height - 18, width, 16, 1, 1, 1, 1);
+                    Sprite frame;
+
+                    if (e.getBlocked())
+                        frame = enemyUpperShoot[tick % 4];
+                    else
+                        frame = enemyUpperWalk[0];
+
+                    float scale = 0.7;
+                    float w = frame.width * scale;
+                    float h = frame.height * scale;
+
+                    float left = 150 + (e.getPosition() / 1000.0) * 585;
+                    float top = 245 + i * 110 - h;
+
+                    float health = e.getHealth() / 5.0;
+                    float color = 0.3 + 0.7 * health;
+
+                    drawRectangle(left + w, top, -w, h, 1, color, color, frame.texture, 1);
+                    drawTextInRectangle(std::to_string(e.getHealth()), left, top - 18, w, 16, 1, 1, 1, 1);
                 }
                 for (enemyLower e : x.enemyLower)
                 {
-                    float width = 20;
-                    float height = 40;
-                    drawRectangle((150 + (e.getPosition() / 1000) * (585)), (245 + i * 110) - height, width, height, 0, 1, 1, 0, 1);
-                    drawTextInRectangle(std::to_string(e.getHealth()), 150 + (e.getPosition() / 1000) * 585, (245 + i * 110) - height - 18, width, 16, 1, 1, 1, 1);
+                    Sprite frame;
+
+                    if (e.getBlocked())
+                        frame = enemyLowerShoot[tick % 2];
+                    else
+                        frame = enemyLowerWalk[0];
+
+                    float scale = 0.7;
+                    float w = frame.width * scale;
+                    float h = frame.height * scale;
+
+                    float left = 150 + (e.getPosition() / 1000.0) * 585;
+                    float top = 245 + i * 110 - h;
+
+                    float health = e.getHealth() / 5.0;
+                    float color = 0.3 + 0.7 * health;
+
+                    drawRectangle(left, top, w, h, 1, color, color, frame.texture, 1);
+                    drawTextInRectangle(std::to_string(e.getHealth()), left, top - 18, w, 16, 1, 1, 1, 1);
                 }
                 for (enemyMelee e : x.enemyMelee)
                 {
-                    float width = 20;
-                    float height = 40;
-                    drawRectangle((150 + (e.getPosition() / 1000) * (585)), (245 + i * 110) - height, width, height, 1, 0, 1, 0, 1);
-                    drawTextInRectangle(std::to_string(e.getHealth()), 150 + (e.getPosition() / 1000) * 585, (245 + i * 110) - height - 18, width, 16, 1, 1, 1, 1);
+                    Sprite frame;
+
+                    if (e.getBlocked())
+                        frame = enemyMeleeAttack[tick % 3];
+                    else
+                        frame = enemyMeleeWalk[tick % 2];
+
+                    float scale = 0.7;
+                    float w = frame.width * scale;
+                    float h = frame.height * scale;
+
+                    float left = 150 + (e.getPosition() / 1000.0) * 585;
+                    float top = 245 + i * 110 - h;
+
+                    float health = e.getHealth() / 5.0;
+                    float color = 0.3 + 0.7 * health;
+
+                    drawRectangle(left + w, top, -w, h, 1, color, color, frame.texture, 1);
+                    drawTextInRectangle(std::to_string(e.getHealth()), left, top - 18, w, 16, 1, 1, 1, 1);
                 }
                 for (Collectible c : x.collectibles)
                 {
