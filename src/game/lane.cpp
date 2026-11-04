@@ -516,14 +516,14 @@ void Lane::handleProjectiles(float time){
 void Lane::removeDefeated(){
     int meleeCount = melee.size();
     for(int i = meleeCount - 1; i >= 0; i--){
-        if(melee[i].getHealth() <= 0){
+        if(melee[i].getHealth() <= 0 || melee[i].getPosition() >= 1000){
             melee.erase(melee.begin() + i);
         }
     }
 
     int rangeCount = range.size();
     for(int i = rangeCount - 1; i >= 0; i--){
-        if(range[i].getHealth() <= 0){
+        if(range[i].getHealth() <= 0 || range[i].getPosition() >= 1000){
             range.erase(range.begin() + i);
         }
     }
