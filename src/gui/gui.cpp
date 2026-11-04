@@ -453,7 +453,9 @@ int main()
             {
                 drawRectangle(20, 20, 80, 90, 0.4, 0.4, 0.4, 0, 1);
             }
-            drawTextInRectangle("Melee", 20, 20, 80, 90, 1.5, 0, 0, 0);
+            drawTextInRectangle("Melee", 20, 20, 80, 50, 1.5, 0, 0, 0);
+            drawRectangle(30, 82, 18, 15, 1, 1, 1, creditToken, 1);
+            drawTextInRectangle(std::to_string(game.getPrice(0)), 52, 76, 35, 27, 1.5, 0, 0, 0);
 
             if (game.isUnlocked(1))
             {
@@ -474,7 +476,9 @@ int main()
             {
                 drawRectangle(110, 20, 80, 90, 0.4, 0.4, 0.4, 0, 1);
             }
-            drawTextInRectangle("Ranged", 110, 20, 80, 90, 1.5, 0, 0, 0);
+            drawTextInRectangle("Ranged", 110, 20, 80, 50, 1.5, 0, 0, 0);
+            drawRectangle(120, 82, 18, 15, 1, 1, 1, creditToken, 1);
+            drawTextInRectangle(std::to_string(game.getPrice(1)), 142, 76, 35, 27, 1.5, 0, 0, 0);
 
             if (game.isUnlocked(2))
             {
@@ -495,7 +499,9 @@ int main()
             {
                 drawRectangle(200, 20, 80, 90, 0.4, 0.4, 0.4, 0, 1);
             }
-            drawTextInRectangle("Defense", 200, 20, 80, 90, 1.5, 0, 0, 0);
+            drawTextInRectangle("Defense", 200, 20, 80, 50, 1.5, 0, 0, 0);
+            drawRectangle(210, 82, 18, 15, 1, 1, 1, creditToken, 1);
+            drawTextInRectangle(std::to_string(game.getPrice(2)), 232, 76, 35, 27, 1.5, 0, 0, 0);
 
             for (int i = 0; i <= 2; i++)
             {
@@ -540,9 +546,8 @@ int main()
                     else
                         frame = meleeWalk[tick % 4];
 
-                    float scale = 0.5;
-                    float w = frame.width * scale;
-                    float h = frame.height * scale;
+                    float w = 40;
+                    float h = m.getDucking() ? 30 : 60;
 
                     float left = 150 + (m.getPosition() / 1000.0) * 585;
                     float top = 255 + i * 110 - h;
@@ -562,13 +567,11 @@ int main()
                 for (Range r : x.range)
                 {
                     int shotFrame = -1;
-
                     for (Projectile p : x.projectiles)
                     {
                         float distance = p.getPosition() - r.getPosition();
 
-                        if (p.isActive() && p.getVelocity() > 0 &&
-                            distance >= 0 && distance < 80)
+                        if (p.isActive() && p.getVelocity() > 0 && distance >= 0 && distance < 80)
                         {
                             shotFrame = int(distance / 20);
                         }
@@ -587,12 +590,11 @@ int main()
                     else
                         frame = rangeWalk[(int(ironNow / 0.15) + i * 2) % 4];
 
-                    float scale = 0.7;
-                    float w = frame.width * scale;
-                    float h = frame.height * scale;
+                    float w = 40;
+                    float h = r.getDucking() ? 30 : 60;
 
                     float left = 150 + (r.getPosition() / 1000.0) * 585;
-                    float top = 245 + i * 110 - h;
+                    float top = 255 + i * 110 - h;
 
                     if (r.getJumping())
                         top -= 25;
@@ -627,12 +629,11 @@ int main()
                     if (underAttack && hulkTick % 2 == 0)
                         frame = defenseAttack;
 
-                    float scale = 0.7;
-                    float w = frame.width * scale;
-                    float h = frame.height * scale;
+                    float w = 40;
+                    float h = 60;
 
                     float left = 150 + (d.getPosition() / 1000.0) * 585;
-                    float top = 245 + i * 110 - h;
+                    float top = 255 + i * 110 - h;
 
                     float health = d.getHealth() / 7.0;
                     float color = 0.3 + 0.7 * health;
@@ -650,12 +651,11 @@ int main()
                     else
                         frame = enemyUpperWalk[0];
 
-                    float scale = 0.7;
-                    float w = frame.width * scale;
-                    float h = frame.height * scale;
+                    float w = 40;
+                    float h = 60;
 
                     float left = 150 + (e.getPosition() / 1000.0) * 585;
-                    float top = 245 + i * 110 - h;
+                    float top = 255 + i * 110 - h;
 
                     float health = e.getHealth() / 5.0;
                     float color = 0.3 + 0.7 * health;
@@ -672,12 +672,11 @@ int main()
                     else
                         frame = enemyLowerWalk[0];
 
-                    float scale = 0.7;
-                    float w = frame.width * scale;
-                    float h = frame.height * scale;
+                    float w = 40;
+                    float h = 60;
 
                     float left = 150 + (e.getPosition() / 1000.0) * 585;
-                    float top = 245 + i * 110 - h;
+                    float top = 255 + i * 110 - h;
 
                     float health = e.getHealth() / 5.0;
                     float color = 0.3 + 0.7 * health;
@@ -694,12 +693,11 @@ int main()
                     else
                         frame = enemyMeleeWalk[tick % 2];
 
-                    float scale = 0.7;
-                    float w = frame.width * scale;
-                    float h = frame.height * scale;
+                    float w = 40;
+                    float h = 60;
 
                     float left = 150 + (e.getPosition() / 1000.0) * 585;
-                    float top = 245 + i * 110 - h;
+                    float top = 255 + i * 110 - h;
 
                     float health = e.getHealth() / 5.0;
                     float color = 0.3 + 0.7 * health;
@@ -729,10 +727,10 @@ int main()
                     }
                     float width = 35;
                     float height = 15;
-                    float y = 235 + i * 110;
-                    if (p.getHeight())
+                    float y = 220 + i * 110 - height / 2;
+                    if (p.getVelocity() < 0)
                     {
-                        y = 215 + i * 110;
+                        y = (p.getHeight() ? 210 : 240) + i * 110 - height / 2;
                     }
                     drawRectangle(150 + (p.getPosition() / 1000) * 585, y, width, height, 1, 1, 1, frame.texture, 1);
                 }
