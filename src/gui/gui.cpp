@@ -109,7 +109,7 @@ GLuint loadTexture(const char *path, int sourceY = 0, int sourceHeight = 0)
 }
 
 // Karam
-const float FRAME_TIME = 1.0f;
+const float FRAME_TIME = 0.4;
 
 struct Sprite
 {
@@ -368,6 +368,10 @@ int main()
     Sprite enemyMeleeAttack[3] = {
         loadSprite(enemyMeleeDir + "attack_1.png"), loadSprite(enemyMeleeDir + "attack_2.png"),
         loadSprite(enemyMeleeDir + "attack_3.png")};
+    
+    const std::string projectileDir = "src/gui/assets/characters/projectiles/";
+    Sprite projectileEnemy[2] = {loadSprite(projectileDir + "enemyProjectile_1.png") , loadSprite(projectileDir + "enemyProjectile_2.png")};
+    Sprite projectileHero[2] = {loadSprite(projectileDir + "heroProjectile_1.png") , loadSprite(projectileDir + "heroProjectile_2.png")};
 
     Game game;
     double prev = glfwGetTime();
@@ -780,18 +784,26 @@ int main()
                 }
                 for (Projectile p : x.projectiles)
                 {
+                    Sprite frame;
+
+                    if(p.getVelocity() > 0){
+                        frame = projectileHero[tick % 2];
+                    }
+                    if(p.getVelocity() < 0){
+                        frame = projectileEnemy[tick % 2];
+                    }
                     if (!p.isActive())
                     {
                         continue;
                     }
-                    float width = 10;
-                    float height = 4;
+                    float width = 35;
+                    float height = 15;
                     float y = 235 + i * 110;
                     if (p.getHeight())
                     {
                         y = 215 + i * 110;
                     }
-                    drawRectangle(150 + (p.getPosition() / 1000) * 585, y, width, height, 1, 1, 1, 0, 1);
+                    drawRectangle(150 + (p.getPosition() / 1000) * 585, y, width, height, 1, 1, 1, frame.texture, 1);
                 }
             }
             leftClick = leftPressed;
