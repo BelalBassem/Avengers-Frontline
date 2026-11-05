@@ -325,6 +325,7 @@ int main()
     GLuint mjolnir = loadTexture("src/gui/assets/environment/mjolnir_cutout.png");
     GLuint ironManHelmet = loadTexture("src/gui/assets/environment/iron_man_helmet_cutout.png");
     GLuint tesseract = loadTexture("src/gui/assets/environment/tesseract_cutout.png");
+    GLuint pauseScreen = loadTexture("src/gui/assets/pauseScreen.png");
     // Melee hero
     const std::string meleeDir = "src/gui/assets/characters/captain_america/";
     Sprite meleeWalk[4] = {
@@ -605,7 +606,7 @@ int main()
                     else
                         frame = meleeWalk[tick % 4];
 
-                    float scale = 0.5f;
+                    float scale = 0.62f;
                     float w = frame.width * scale;
                     float h = frame.height * scale;
 
@@ -798,7 +799,45 @@ int main()
         }
 
         if (game.getPhase() == 3)
-        { // paused (karam)
+        {
+            double mouseX, mouseY;
+            glfwGetCursorPos(window, &mouseX, &mouseY);
+
+            bool clicked = glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS;
+            bool escpress = glfwGetKey(window, GLFW_KEY_ESCAPE) == GLFW_PRESS;
+
+            bool continueHovered = mouseX >= 280 && mouseX <= 520 && mouseY >= 230 && mouseY <= 275;
+            bool restartHovered = mouseX >= 280 && mouseX <= 520 && mouseY >= 300 && mouseY <= 345;
+            bool menuHovered = mouseX >= 280 && mouseX <= 520 && mouseY >= 370 && mouseY <= 415;
+
+            // Draw pause screen
+            drawRectangle(0, 0, g_screenWidth, g_screenHeight, 1, 1, 1, pauseScreen, 1);
+            drawRectangle(250, 150, 300, 290, 0, 0, 0, 0, 0.6f);
+            drawTextInRectangle("Paused", 250, 165, 300, 50, 4, 1, 1, 1);
+
+            auto button = [&](const char *label, float y, bool hovered)
+            {
+                drawRectangle(280, y, 240, 45, hovered ? 1 : 0.2f, hovered ? 0 : 0.6f, hovered ? 0 : 1, 0, 1);
+
+                drawTextInRectangle(label, 280, y, 240, 45, 2, 0, 0, 0);
+            };
+
+            button("Continue", 230, continueHovered);
+            button("Restart", 300, restartHovered);
+            button("Main Menu", 370, menuHovered);
+
+            // Handle button clicks
+            if (clicked)
+            {
+                if (continueHovered)
+                    game.resumeGame();
+
+                else if (restartHovered)
+                    game.restartGame();
+
+                else if (menuHovered)
+                    game.mainMenu();
+            }
         }
 
         if (game.getPhase() == 4)
