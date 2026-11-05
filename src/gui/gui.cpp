@@ -117,7 +117,7 @@ struct Sprite
 Sprite loadSprite(const std::string &path)
 {
     int w, h, channels;
-    stbi_info(path.c_str(), &w, &h, &channels); // reads only the image size
+    stbi_info(path.c_str(), &w, &h, &channels);
     Sprite sprite;
     sprite.texture = loadTexture(path.c_str());
     sprite.width = (float)w;
@@ -358,9 +358,8 @@ int main()
         glClearColor(0.08, 0.10, 0.15, 1);
         glClear(GL_COLOR_BUFFER_BIT);
 
-        /*ay frame updates tet3mel hena*/
         if (game.getPhase() == 0)
-        { // main menu (mazen)
+        {
 
             double mouseX, mouseY;
             glfwGetCursorPos(window, &mouseX, &mouseY);
@@ -413,11 +412,11 @@ int main()
         }
 
         if (game.getPhase() == 1)
-        { // intro (azar)
+        {
         }
 
         if (game.getPhase() == 2)
-        { // playing (belal)
+        {
             bool escapePressed = glfwGetKey(window, GLFW_KEY_ESCAPE) == GLFW_PRESS;
             bool upPressed = glfwGetKey(window, GLFW_KEY_UP) == GLFW_PRESS || glfwGetKey(window, GLFW_KEY_W) == GLFW_PRESS;
             bool downPressed = glfwGetKey(window, GLFW_KEY_DOWN) == GLFW_PRESS || glfwGetKey(window, GLFW_KEY_S) == GLFW_PRESS;
@@ -763,7 +762,6 @@ int main()
             bool restartHovered = mouseX >= 280 && mouseX <= 520 && mouseY >= 300 && mouseY <= 345;
             bool menuHovered = mouseX >= 280 && mouseX <= 520 && mouseY >= 370 && mouseY <= 415;
 
-            // Draw pause screen
             drawRectangle(0, 0, g_screenWidth, g_screenHeight, 1, 1, 1, pauseScreen, 1);
             drawRectangle(250, 150, 300, 290, 0, 0, 0, 0, 0.6f);
             drawTextInRectangle("Paused", 250, 165, 300, 50, 4, 1, 1, 1);
@@ -779,7 +777,6 @@ int main()
             button("Restart", 300, restartHovered);
             button("Main Menu", 370, menuHovered);
 
-            // Handle button clicks
             if (clicked)
             {
                 if (continueHovered)
@@ -794,7 +791,7 @@ int main()
         }
 
         if (game.getPhase() == 4)
-        { // victory (mazen)
+        {
             double mouseX, mouseY;
             glfwGetCursorPos(window, &mouseX, &mouseY);
             bool mainMenuHovered = mouseX >= 50 && mouseX <= 350 && mouseY >= 500 && mouseY <= 560;
@@ -830,7 +827,7 @@ int main()
             }
         }
         if (game.getPhase() == 5)
-        { // defeat (karam)
+        {
             double mouseX, mouseY;
             glfwGetCursorPos(window, &mouseX, &mouseY);
             bool mainMenuHovered = mouseX >= 50 && mouseX <= 350 && mouseY >= 500 && mouseY <= 560;
@@ -866,7 +863,6 @@ int main()
                 game.restartGame();
             }
         }
-        /*STOP*/
 
         glfwSwapBuffers(window);
     }
