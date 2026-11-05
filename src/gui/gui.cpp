@@ -11,7 +11,7 @@
 
 int g_screenWidth = 800;
 int g_screenHeight = 600;
-const float FRAME_TIME = 0.4;
+const float FRAME_TIME = 0.05;
 GLuint rectangleVAO;
 GLuint rectangleVBO;
 GLuint rectangleProgram;
@@ -233,7 +233,7 @@ int main()
     glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 1);
     glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
 
-    GLFWwindow *window = glfwCreateWindow(g_screenWidth, g_screenHeight, "Avengers: smth smth", nullptr, nullptr);
+    GLFWwindow *window = glfwCreateWindow(g_screenWidth, g_screenHeight, "Avengers Frontline", nullptr, nullptr);
     if (!window)
     {
         std::cout << "Failed to create window";
@@ -277,6 +277,7 @@ int main()
     Sprite defenseAttack = loadSprite(defenseDir + "attack_1.png");
 
     const std::string rangeDir = "src/gui/assets/characters/iron_man/";
+    Sprite rangeIdle = loadSprite(rangeDir + "idle_1.png");
     Sprite rangeWalk[4] = {
         loadSprite(rangeDir + "walk_1.png"), loadSprite(rangeDir + "walk_2.png"),
         loadSprite(rangeDir + "walk_3.png"), loadSprite(rangeDir + "walk_4.png")};
@@ -503,6 +504,7 @@ int main()
             drawRectangle(210, 82, 18, 15, 1, 1, 1, creditToken, 1);
             drawTextInRectangle(std::to_string(game.getPrice(2)), 232, 76, 35, 27, 1.5, 0, 0, 0);
 
+            int tick = int(game.getTime() / FRAME_TIME);
             for (int i = 0; i <= 2; i++)
             {
                 Lane x = game.getLane(i);
@@ -532,7 +534,6 @@ int main()
                 }
 
                 drawRectangle(150, 175 + i * 110, 585, 100, 0, 0, 0, 0, 0.0);
-                int tick = int(glfwGetTime() / FRAME_TIME);
                 for (Melee m : x.melee)
                 {
                     Sprite frame;
@@ -542,9 +543,9 @@ int main()
                     else if (m.getDucking())
                         frame = meleeDuck;
                     else if (m.getBlocked())
-                        frame = meleeAttack[tick % 3];
+                        frame = meleeAttack[(tick % 16) * 3 / 16];
                     else
-                        frame = meleeWalk[tick % 4];
+                        frame = meleeWalk[(tick / 3) % 4];
 
                     float w = 40;
                     float h = m.getDucking() ? 30 : 60;
@@ -562,33 +563,20 @@ int main()
 
                     drawTextInRectangle(std::to_string(m.getHealth()), left, top - 18, w, 16, 1, 1, 1, 1);
                 }
-                float ironNow = glfwGetTime();
-
                 for (Range r : x.range)
                 {
-                    int shotFrame = -1;
-                    for (Projectile p : x.projectiles)
-                    {
-                        float distance = p.getPosition() - r.getPosition();
-
-                        if (p.isActive() && p.getVelocity() > 0 && distance >= 0 && distance < 80)
-                        {
-                            shotFrame = int(distance / 20);
-                        }
-                    }
-
                     Sprite frame;
 
                     if (r.getJumping())
                         frame = rangeJump;
                     else if (r.getDucking())
                         frame = rangeDuck;
-                    else if (shotFrame >= 0)
-                        frame = rangeAttack[shotFrame];
+                    else if (tick % 32 >= 24)
+                        frame = rangeAttack[(tick % 32 - 24) / 2];
                     else if (r.getBlocked())
-                        frame = rangeAttack[int(ironNow / 0.2) % 4];
+                        frame = rangeIdle;
                     else
-                        frame = rangeWalk[(int(ironNow / 0.15) + i * 2) % 4];
+                        frame = rangeWalk[(tick / 3) % 4];
 
                     float w = 40;
                     float h = r.getDucking() ? 30 : 60;
@@ -607,7 +595,6 @@ int main()
                     drawTextInRectangle(std::to_string(r.getHealth()), left, top - 18, w, 16, 1, 1, 1, 1);
                 }
 
-                int hulkTick = int(glfwGetTime() / 0.4);
                 for (Defense d : x.defense)
                 {
                     bool underAttack = false;
@@ -626,7 +613,7 @@ int main()
 
                     Sprite frame = defenseIdle;
 
-                    if (underAttack && hulkTick % 2 == 0)
+                    if (underAttack && (tick / 10) % 2 == 0)
                         frame = defenseAttack;
 
                     float w = 40;
@@ -645,11 +632,7 @@ int main()
                 for (enemyUpper e : x.enemyUpper)
                 {
                     Sprite frame;
-
-                    if (e.getBlocked())
-                        frame = enemyUpperShoot[tick % 4];
-                    else
-                        frame = enemyUpperWalk[0];
+                    frame = enemyUpperShoot[(tick / 20) % 4];
 
                     float w = 40;
                     float h = 60;
@@ -667,10 +650,7 @@ int main()
                 {
                     Sprite frame;
 
-                    if (e.getBlocked())
-                        frame = enemyLowerShoot[tick % 2];
-                    else
-                        frame = enemyLowerWalk[0];
+                    frame = enemyLowerShoot[(tick / 40) % 2];
 
                     float w = 40;
                     float h = 60;
@@ -689,9 +669,9 @@ int main()
                     Sprite frame;
 
                     if (e.getBlocked())
-                        frame = enemyMeleeAttack[tick % 3];
+                        frame = enemyMeleeAttack[(tick % 20) * 3 / 20];
                     else
-                        frame = enemyMeleeWalk[tick % 2];
+                        frame = enemyMeleeWalk[(tick / 3) % 2];
 
                     float w = 40;
                     float h = 60;
@@ -699,7 +679,7 @@ int main()
                     float left = 150 + (e.getPosition() / 1000.0) * 585;
                     float top = 255 + i * 110 - h;
 
-                    float health = e.getHealth() / 5.0;
+                    float health = e.getHealth() / 7.0;
                     float color = 0.3 + 0.7 * health;
 
                     drawRectangle(left + w, top, -w, h, 1, color, color, frame.texture, 1);
@@ -716,10 +696,10 @@ int main()
                     Sprite frame;
 
                     if(p.getVelocity() > 0){
-                        frame = projectileHero[tick % 2];
+                        frame = projectileHero[(tick / 8) % 2];
                     }
                     if(p.getVelocity() < 0){
-                        frame = projectileEnemy[tick % 2];
+                        frame = projectileEnemy[(tick / 8) % 2];
                     }
                     if (!p.isActive())
                     {
