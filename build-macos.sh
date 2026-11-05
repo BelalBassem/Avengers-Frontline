@@ -13,6 +13,5 @@ else
     cmake -S . -B build/cmake
 fi
 cmake --build build/cmake --parallel
-# Keep the existing VS Code launch configuration working.
 cp build/cmake/Template build/Template
 echo "Run: ./build/Template"

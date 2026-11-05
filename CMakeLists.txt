@@ -18,6 +18,7 @@ add_executable(Template
     src/game/collectible.cpp
     src/game/credits.cpp
     include/glad.c
+    include/miniaudio.c
 )
 target_compile_features(Template PRIVATE cxx_std_17)
 target_include_directories(Template PRIVATE include)
