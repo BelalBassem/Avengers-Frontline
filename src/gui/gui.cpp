@@ -222,6 +222,26 @@ void drawTextInRectangle(std::string text, float x, float y, float width, float 
     drawText(text, x + (width - textWidth) / 2, y + (height - textHeight) / 2, scale, red, green, blue);
 }
 
+float progress(float t, float start, float end){
+    float x = (t - start)/(end - start);
+    if (x<0){
+        return 0;
+    }else if (x>1){
+        return 1;
+    }
+    else{
+        return x;
+    }
+    
+}
+
+float lerp(float a, float b, float p){
+    return a + (b-a)*p;
+}
+
+float ease (float p){
+    return p*p*(3- 2 * p);
+}
 int main()
 {
     if (!glfwInit())
@@ -261,6 +281,7 @@ int main()
     GLuint mjolnir = loadTexture("src/gui/assets/environment/mjolnir_cutout.png");
     GLuint ironManHelmet = loadTexture("src/gui/assets/environment/iron_man_helmet_cutout.png");
     GLuint tesseract = loadTexture("src/gui/assets/environment/tesseract_cutout.png");
+    GLuint pauseScreen = loadTexture("src/gui/assets/pauseScreen.png");
 
     const std::string meleeDir = "src/gui/assets/characters/captain_america/";
     Sprite meleeWalk[4] = {
@@ -383,6 +404,13 @@ int main()
 
         if (game.getPhase() == 1)
         { // intro (azar)
+            float t= game.getCutsceneTime();
+            drawRectangle(0, 0, g_screenWidth, g_screenHeight, 1, 1, 1, mainMenu, 1.0);
+            drawRectangle(0, 0, g_screenWidth, g_screenHeight, 1, 1, 1, pauseScreen, progress(t,2,5));
+            drawRectangle(110, 400, 60, 54, 1, 1, 1, tesseract, 0.75 + 0.25 * std::sin(t * 4));
+            drawRectangle(0, 0, g_screenWidth, g_screenHeight, 1, 1, 1, battleArena, progress(t ,13,15));
+            drawText("Time: "+std::to_string(int(t)),10,10,2,1,1,1);
+
         }
 
         if (game.getPhase() == 2)
