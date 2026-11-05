@@ -8,6 +8,7 @@
 #include "stb_image.h"
 #include <string>
 #include "stb_easy_font.h"
+#include "miniaudio.h"
 
 int g_screenWidth = 800;
 int g_screenHeight = 600;
@@ -134,42 +135,12 @@ void setupRectangle()
     glAttachShader(rectangleProgram, fragmentShader);
     glLinkProgram(rectangleProgram);
     float vertex[] = {
-        0,
-        0,
-        0,
-        1,
-        1,
-        1,
-        0,
-        1,
-        0,
-        1,
-        1,
-        1,
-        1,
-        1,
-        0,
-        1,
-        1,
-        1,
-        0,
-        0,
-        0,
-        1,
-        1,
-        1,
-        1,
-        1,
-        0,
-        1,
-        1,
-        1,
-        1,
-        0,
-        0,
-        1,
-        1,
-        1,
+        0, 0, 0, 1, 1, 1,
+        0, 1, 0, 1, 1, 1,
+        1, 1, 0, 1, 1, 1,
+        0, 0, 0, 1, 1, 1,
+        1, 1, 0, 1, 1, 1,
+        1, 0, 0, 1, 1, 1,
     };
     glGenVertexArrays(1, &rectangleVAO);
     glGenBuffers(1, &rectangleVBO);
@@ -250,6 +221,40 @@ void drawTextInRectangle(std::string text, float x, float y, float width, float 
     float textHeight = stb_easy_font_height(text.data()) * scale;
 
     drawText(text, x + (width - textWidth) / 2, y + (height - textHeight) / 2, scale, red, green, blue);
+}
+
+struct Sound
+{
+    ma_sound sound;
+    bool ready = false;
+};
+
+void loadSound(ma_engine& audio, Sound& sound, const char* path, bool loop = false)
+{
+    sound.ready = ma_sound_init_from_file(&audio, path, 0, nullptr, nullptr, &sound.sound) == MA_SUCCESS;
+    if (sound.ready)
+    {
+        ma_sound_set_looping(&sound.sound, loop);
+    }
+    else
+    {
+        std::cerr << "Could not load sound: " << path << '\n';
+    }
+}
+
+void playSound(Sound& sound)
+{
+    if (sound.ready)
+    {
+        ma_sound_stop(&sound.sound);
+        ma_sound_seek_to_pcm_frame(&sound.sound, 0);
+        ma_sound_start(&sound.sound);
+    }
+}
+
+void setAudioVolume(ma_engine& audio, float volume)
+{
+    ma_engine_set_volume(&audio, volume);
 }
 
 int main()
@@ -340,6 +345,33 @@ int main()
     Sprite projectileEnemy[2] = {loadSprite(projectileDir + "enemyProjectile_1.png"), loadSprite(projectileDir + "enemyProjectile_2.png")};
     Sprite projectileHero[2] = {loadSprite(projectileDir + "heroProjectile_1.png"), loadSprite(projectileDir + "heroProjectile_2.png")};
 
+    ma_engine audio;
+    Sound music;
+    Sound collectibleSound;
+    Sound laneSound;
+    Sound placementSound;
+    Sound winSound;
+    Sound loseSound;
+    int volumeLevel = 10;
+    float volume = volumeLevel / 10.0f;
+    bool musicPlaying = false;
+    bool audioReady = ma_engine_init(nullptr, &audio) == MA_SUCCESS;
+
+    if (audioReady)
+    {
+        setAudioVolume(audio, volume);
+        loadSound(audio, music, "src/gui/assets/audio/backgroundMusic.mp3", true);
+        loadSound(audio, collectibleSound, "src/gui/assets/audio/collectibleSound.mp3");
+        loadSound(audio, laneSound, "src/gui/assets/audio/laneSelection.mp3");
+        loadSound(audio, placementSound, "src/gui/assets/audio/playerPlacement.mp3");
+        loadSound(audio, winSound, "src/gui/assets/audio/victorySound.mp3");
+        loadSound(audio, loseSound, "src/gui/assets/audio/defeatSoundEffect.mp3");
+    }
+    else
+    {
+        std::cerr << "Could not start audio\n";
+    }
+
     Game game;
     double prev = glfwGetTime();
     double curr = -1;
@@ -348,17 +380,48 @@ int main()
     bool upButton = false;
     bool downButton = false;
     bool leftClick = false;
+    bool placingDefense = false;
+    bool optionsOpen = false;
     while (!glfwWindowShouldClose(window))
     {
         glfwPollEvents();
+        bool leftPressed = glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS;
+        bool rightPressed = glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_RIGHT) == GLFW_PRESS;
+        bool clicked = leftPressed && !leftClick;
+        leftClick = leftPressed;
         curr = glfwGetTime();
         delta = curr - prev;
         prev = curr;
+        if (audioReady)
+        {
+            setAudioVolume(audio, volume);
+        }
+        int previousMoney = game.getMoney();
+        int previousPhase = game.getPhase();
         game.update(delta);
+        if (game.getMoney() > previousMoney)
+        {
+            playSound(collectibleSound);
+        }
+        if (game.getPhase() != previousPhase)
+        {
+            if (game.getPhase() == 4)
+            {
+                playSound(winSound);
+            }
+            else if (game.getPhase() == 5)
+            {
+                playSound(loseSound);
+            }
+        }
+        if (game.getPhase() != 2 || rightPressed)
+        {
+            placingDefense = false;
+        }
         glClearColor(0.08, 0.10, 0.15, 1);
         glClear(GL_COLOR_BUFFER_BIT);
 
-        if (game.getPhase() == 0)
+        if (game.getPhase() == 0 && !optionsOpen)
         {
 
             double mouseX, mouseY;
@@ -400,15 +463,78 @@ int main()
             }
             drawTextInRectangle("Exit", 280, 450, 240, 45, 2, 0, 0, 0);
 
-            if (exitHovered && glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS)
+            if (exitHovered && clicked)
             {
                 glfwSetWindowShouldClose(window, true);
             }
 
-            if (startHovered && glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS)
+            if (startHovered && clicked)
             {
                 game.startGame();
             }
+            if (optionsHovered && clicked)
+            {
+                optionsOpen = true;
+            }
+        }
+        else if (game.getPhase() == 0)
+        {
+            double mouseX, mouseY;
+            glfwGetCursorPos(window, &mouseX, &mouseY);
+            bool minusHovered = mouseX >= 280 && mouseX <= 340 && mouseY >= 300 && mouseY <= 360;
+            bool plusHovered = mouseX >= 460 && mouseX <= 520 && mouseY >= 300 && mouseY <= 360;
+            bool backHovered = mouseX >= 280 && mouseX <= 520 && mouseY >= 400 && mouseY <= 445;
+
+            if (clicked)
+            {
+                if (minusHovered && volumeLevel > 1)
+                {
+                    volumeLevel--;
+                }
+                else if (plusHovered && volumeLevel < 10)
+                {
+                    volumeLevel++;
+                }
+                else if (backHovered)
+                {
+                    optionsOpen = false;
+                }
+            }
+            volume = volumeLevel / 10.0f;
+            if (audioReady)
+            {
+                setAudioVolume(audio, volume);
+            }
+
+            drawRectangle(0, 0, g_screenWidth, g_screenHeight, 1, 1, 1, mainMenu, 1);
+            if (minusHovered)
+            {
+                drawRectangle(280, 300, 60, 60, 1, 0, 0, 0, 1);
+            }
+            else
+            {
+                drawRectangle(280, 300, 60, 60, 0.2, 0.6, 1, 0, 1);
+            }
+            drawTextInRectangle("-", 280, 300, 60, 60, 4, 0, 0, 0);
+            drawTextInRectangle(std::to_string(volumeLevel), 360, 300, 80, 60, 4, 0, 0, 0);
+            if (plusHovered)
+            {
+                drawRectangle(460, 300, 60, 60, 1, 0, 0, 0, 1);
+            }
+            else
+            {
+                drawRectangle(460, 300, 60, 60, 0.2, 0.6, 1, 0, 1);
+            }
+            drawTextInRectangle("+", 460, 300, 60, 60, 4, 0, 0, 0);
+            if (backHovered)
+            {
+                drawRectangle(280, 400, 240, 45, 1, 0, 0, 0, 1);
+            }
+            else
+            {
+                drawRectangle(280, 400, 240, 45, 0.2, 0.6, 1, 0, 1);
+            }
+            drawTextInRectangle("Back", 280, 400, 240, 45, 2, 0, 0, 0);
         }
 
         if (game.getPhase() == 1)
@@ -420,12 +546,13 @@ int main()
             bool escapePressed = glfwGetKey(window, GLFW_KEY_ESCAPE) == GLFW_PRESS;
             bool upPressed = glfwGetKey(window, GLFW_KEY_UP) == GLFW_PRESS || glfwGetKey(window, GLFW_KEY_W) == GLFW_PRESS;
             bool downPressed = glfwGetKey(window, GLFW_KEY_DOWN) == GLFW_PRESS || glfwGetKey(window, GLFW_KEY_S) == GLFW_PRESS;
-            bool leftPressed = glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS;
             if (escapePressed && !escapeButton)
             {
                 game.pauseGame();
+                placingDefense = false;
             }
             escapeButton = escapePressed;
+            bool gameplayClick = clicked && !rightPressed && game.getPhase() == 2;
 
             if (upPressed && !upButton)
             {
@@ -465,15 +592,42 @@ int main()
             bool rangeHovered = mouseX >= 110 && mouseX <= 190 && mouseY >= 20 && mouseY <= 110;
             bool defenseHovered = mouseX >= 200 && mouseX <= 280 && mouseY >= 20 && mouseY <= 110;
 
+            if (gameplayClick)
+            {
+                if (meleeHovered)
+                {
+                    placingDefense = false;
+                    if (game.placePlayer(0))
+                    {
+                        playSound(placementSound);
+                    }
+                }
+                else if (rangeHovered)
+                {
+                    placingDefense = false;
+                    if (game.placePlayer(1))
+                    {
+                        playSound(placementSound);
+                    }
+                }
+                else if (defenseHovered)
+                {
+                    if (placingDefense)
+                    {
+                        placingDefense = false;
+                    }
+                    else if (game.isUnlocked(2))
+                    {
+                        placingDefense = true;
+                    }
+                }
+            }
+
             if (game.isUnlocked(0))
             {
                 if (meleeHovered)
                 {
                     drawRectangle(15, 15, 90, 100, 0, 1, 0, 0, 1);
-                    if (leftPressed && !leftClick)
-                    {
-                        game.placePlayer(0);
-                    }
                 }
                 else
                 {
@@ -493,10 +647,6 @@ int main()
                 if (rangeHovered)
                 {
                     drawRectangle(105, 15, 90, 100, 1, 0, 0, 0, 1);
-                    if (leftPressed && !leftClick)
-                    {
-                        game.placePlayer(1);
-                    }
                 }
                 else
                 {
@@ -511,15 +661,11 @@ int main()
             drawRectangle(120, 82, 18, 15, 1, 1, 1, creditToken, 1);
             drawTextInRectangle(std::to_string(game.getPrice(1)), 142, 76, 35, 27, 1.5, 0, 0, 0);
 
-            if (game.isUnlocked(2))
+            if (placingDefense || game.isUnlocked(2))
             {
-                if (defenseHovered)
+                if (defenseHovered || placingDefense)
                 {
                     drawRectangle(195, 15, 90, 100, 0, 0, 1, 0, 1);
-                    if (leftPressed && !leftClick)
-                    {
-                        game.placePlayer(2);
-                    }
                 }
                 else
                 {
@@ -537,14 +683,26 @@ int main()
             int tick = int(game.getTime() / FRAME_TIME);
             for (int i = 0; i <= 2; i++)
             {
-                Lane x = game.getLane(i);
-
                 float laneY = 175 + i * 110;
                 bool laneHovered = (mouseX >= 150) && (mouseX <= 735) && (mouseY >= laneY) && (mouseY <= laneY + 100);
-                if (laneHovered && leftPressed && !leftClick)
+                if (laneHovered && gameplayClick)
                 {
-                    game.selectLane(i);
+                    if (placingDefense)
+                    {
+                        float position = (mouseX - 150) * 1000 / 585;
+                        if (game.placeDefense(i, position))
+                        {
+                            placingDefense = false;
+                            playSound(placementSound);
+                        }
+                    }
+                    else
+                    {
+                        game.selectLane(i);
+                        playSound(laneSound);
+                    }
                 }
+                Lane x = game.getLane(i);
                 bool laneSelected = false;
                 for (int index : game.getSelectedLanes())
                 {
@@ -747,7 +905,6 @@ int main()
                     drawRectangle(150 + (p.getPosition() / 1000) * 585, y, width, height, 1, 1, 1, frame.texture, 1);
                 }
             }
-            leftClick = leftPressed;
         }
 
         if (game.getPhase() == 3)
@@ -755,7 +912,6 @@ int main()
             double mouseX, mouseY;
             glfwGetCursorPos(window, &mouseX, &mouseY);
 
-            bool clicked = glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS;
             bool escpress = glfwGetKey(window, GLFW_KEY_ESCAPE) == GLFW_PRESS;
 
             bool continueHovered = mouseX >= 280 && mouseX <= 520 && mouseY >= 230 && mouseY <= 275;
@@ -817,11 +973,11 @@ int main()
             }
             drawTextInRectangle("Restart", 450, 500, 300, 60, 2, 0, 0, 0);
 
-            if (mainMenuHovered && glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS)
+            if (mainMenuHovered && clicked)
             {
                 game.mainMenu();
             }
-            if (restartHovered && glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS)
+            if (restartHovered && clicked)
             {
                 game.restartGame();
             }
@@ -854,13 +1010,29 @@ int main()
             }
             drawTextInRectangle("Restart", 450, 500, 300, 60, 2, 0, 0, 0);
 
-            if (mainMenuHovered && glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS)
+            if (mainMenuHovered && clicked)
             {
                 game.mainMenu();
             }
-            if (restartHovered && glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS)
+            if (restartHovered && clicked)
             {
                 game.restartGame();
+            }
+        }
+
+        if (music.ready)
+        {
+            if (game.getPhase() == 2 && !musicPlaying)
+            {
+                if (ma_sound_start(&music.sound) == MA_SUCCESS)
+                {
+                    musicPlaying = true;
+                }
+            }
+            else if (game.getPhase() != 2 && musicPlaying)
+            {
+                ma_sound_stop(&music.sound);
+                musicPlaying = false;
             }
         }
 

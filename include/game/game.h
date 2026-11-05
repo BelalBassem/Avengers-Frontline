@@ -14,6 +14,7 @@ class Game{
     void mainMenu();
     void selectLane(int laneIndex);
     bool placePlayer(int type);
+    bool placeDefense(int laneIndex, float position);
     bool isUnlocked(int type);
     int getPrice(int type);
     int getMoney();
