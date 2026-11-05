@@ -242,6 +242,34 @@ float lerp(float a, float b, float p){
 float ease (float p){
     return p*p*(3- 2 * p);
 }
+
+void drawSprite(Sprite sprite,float x, float groundY, float scale, bool flip, float r, float g, float b, float alpha){
+    float w = sprite.width * scale;
+    float h = sprite.height * scale;
+    float top= groundY - h;
+    if (flip==false){
+        drawRectangle(x, top, w, h, r, g, b, sprite.texture,alpha);
+    }
+    else {
+        drawRectangle(x + w, top, -w, h, r, g, b, sprite.texture,alpha);
+    }
+
+}
+void drawBubble(std::string text,float centerX,float y, float p){
+    float w = 290 * p;
+    float h= 34 * p;
+    float left = centerX - w/2 ;
+    drawRectangle(left,y,w,h,1,1,1,0,1);
+    drawRectangle(centerX - 6, y + h -6,12,12,1,1,1,0,1,45);
+    if(p==1){
+        drawTextInRectangle(text, left,y,w,h,1.5,0,0,0);
+    }
+}
+void drawSubtitle(std::string text){
+    drawRectangle(0,560, g_screenWidth,40,0,0,0,0,0.6);
+    drawTextInRectangle(text, 0,560,g_screenWidth,40,2,1,1,1);
+}
+
 int main()
 {
     if (!glfwInit())
@@ -329,6 +357,12 @@ int main()
     const std::string projectileDir = "src/gui/assets/characters/projectiles/";
     Sprite projectileEnemy[2] = {loadSprite(projectileDir + "enemyProjectile_1.png") , loadSprite(projectileDir + "enemyProjectile_2.png")};
     Sprite projectileHero[2] = {loadSprite(projectileDir + "heroProjectile_1.png") , loadSprite(projectileDir + "heroProjectile_2.png")};
+    Sprite meleeIdle = loadSprite(meleeDir + "idle_1.png");
+    Sprite meleeHurt = loadSprite(meleeDir + "hurt_1.png");
+    Sprite meleeShield = loadSprite(meleeDir + "shield_1.png");
+    Sprite enemyMeleeIdle = loadSprite(enemyMeleeDir + "idle_1.png");
+    Sprite enemyMeleeGauntlet = loadSprite(enemyMeleeDir + "gauntlet_1.png");
+    Sprite enemyMeleeHurt = loadSprite(enemyMeleeDir + "hurt_1.png");
 
     Game game;
     double prev = glfwGetTime();
@@ -405,12 +439,123 @@ int main()
         if (game.getPhase() == 1)
         { // intro (azar)
             float t= game.getCutsceneTime();
+            float groundY= 560;
+            float scale =1.4;
             drawRectangle(0, 0, g_screenWidth, g_screenHeight, 1, 1, 1, mainMenu, 1.0);
             drawRectangle(0, 0, g_screenWidth, g_screenHeight, 1, 1, 1, pauseScreen, progress(t,2,5));
             drawRectangle(110, 400, 60, 54, 1, 1, 1, tesseract, 0.75 + 0.25 * std::sin(t * 4));
-            drawRectangle(0, 0, g_screenWidth, g_screenHeight, 1, 1, 1, battleArena, progress(t ,13,15));
-            drawText("Time: "+std::to_string(int(t)),10,10,2,1,1,1);
-
+            float ironX=lerp(-70,110,ease(progress(t,2.3,5.3)));
+            float ironLift= 80 * ease(progress(t,11.6,12)) - 80 * ease(progress(t,12.5,12.9));
+            int ironFrame = int(t/0.15f) % 4;
+            if (t<5.3){
+                drawSprite(rangeWalk[ironFrame],ironX , groundY - ironLift, scale , false ,1,1,1,1);
+            }
+            else if (t>= 12 && t<12.5){
+                drawSprite(rangeAttack[int((t-12)/0.125f)%4],ironX , groundY - ironLift, scale , false ,1,1,1,1);
+            }
+            else if (t>= 11.6 && t<12.9){
+                drawSprite(rangeJump,ironX , groundY - ironLift, scale , false ,1,1,1,1);
+            }
+            else{
+                drawSprite(rangeIdle,ironX , groundY - ironLift, scale , false ,1,1,1,1);
+            }
+            float capX=lerp(-70,200,ease(progress(t,2,5)));
+            int capFrame = int(t/0.15f) % 4;
+            float capLift= 70 * std::sin(progress(t,11.5,12)*3.14159f);
+            if (t<5){
+                drawSprite(meleeWalk[capFrame],capX , groundY - capLift, scale , false ,1,1,1,1);
+            }
+            else if (t>=10.2 && t<10.8){
+                drawSprite(meleeDuck,capX,groundY - capLift,scale,false,1,1,1,1);
+            }
+            else if(t>=11.5 && t<12){
+                drawSprite(meleeJump,capX,groundY - capLift, scale,false,1,1,1,1);
+            }
+            else if (t>=12.5 && t<12.8){
+                drawSprite(meleeAttack[int((t-12.5)/0.1f)% 3], capX,groundY-capLift,scale,false,1,1,1,1) ;
+            }
+            else{
+                drawSprite(meleeIdle,capX , groundY - capLift, scale , false ,1,1,1,1);
+            }
+            float doomX=lerp(900,620,ease(progress(t,3,5.5)))+ 300* ease(progress(t,13.5,15));
+            float doomY = groundY + 3 * std::sin(t*10);
+            if (t>=11 && t<11.4){
+                drawSprite(enemyLowerShoot[int((t-11)/0.2f) % 2], doomX,doomY,scale, false,1,1,1,1);
+            }
+            else{
+                 drawSprite(enemyLowerWalk[0],doomX,doomY,scale,false,1,1,1,1);
+            }
+            if (t>=8.5){
+                float magX= lerp(850,690,ease(progress(t,8.5,10))) + 200 * ease(progress(t,13.5,14.8));
+                float magY = groundY - 80 + 4* std::sin(t*6) - 150 * ease(progress(t,13.5,14.8));
+                float magTint =1;
+                if (t>=12.4 && t<12.7){
+                    magTint=0.3;
+                }
+                if (t>= 10 && t<10.6){
+                    drawSprite(enemyUpperShoot[int((t-10)/0.15f)%4],magX,magY,scale,true,1,magTint,magTint,1);
+                }
+                else{
+                    drawSprite(enemyUpperWalk[0], magX,magY,scale,true,1,magTint,magTint,1);
+                }
+            }
+            float thanosX = lerp(850, 450, ease(progress(t,2.5,5)))+ 400 * ease(progress(t,13.5,15));
+            float thanosPush = 20 * std::sin(progress(t,12.9,13.3) * 3.14159f);
+            int thanosFrame = int(t/0.2f) % 2;
+            if (t<5){
+                drawSprite(enemyMeleeWalk[thanosFrame],thanosX +thanosPush, groundY, scale , true ,1,1,1,1);
+            }
+            else if (t<6.5){
+                drawSprite(enemyMeleeGauntlet,thanosX +thanosPush, groundY, scale , true ,1,1,1,1);
+            }
+            else if (t>=12.9 && t<13.3){
+                drawSprite(enemyMeleeHurt,thanosX +thanosPush,groundY , scale, true,1,0.3,0.3,1);
+            }
+            else if (t>=13.5){
+                drawSprite(enemyMeleeWalk[thanosFrame],thanosX + thanosPush , groundY, scale , true ,1,1,1,1);
+            }
+            else {
+                drawSprite(enemyMeleeIdle,thanosX + thanosPush , groundY, scale , true ,1,1,1,1);
+            }
+            if (t>=11.2 && t<11.8){
+                float lowX =lerp(590, 190 , progress (t,11.2,11.8));
+                drawRectangle(lowX,490,50,48,1,1,1,projectileEnemy[int(t/0.1f)%2].texture,1-progress(t,11.6,11.8));
+            }
+            if (t>=10 && t<10.7){
+                float shotX = lerp(660,190,progress(t,10,10.7));
+                float shotY = lerp(365,440,progress(t,10,10.7));
+                drawRectangle(shotX, shotY ,50 ,48 ,1,1,1,projectileEnemy[int(t/0.1f) % 2].texture,1 - progress(t,10.5,10.7));
+            }
+            if (t>= 12 && t<12.5){
+            float blastX= lerp(190,680,progress(t,12,12.5));
+            float blastY= 375;
+            drawRectangle(blastX,blastY,50,43,1,1,1,projectileHero[int(t/0.1f)%2].texture,1);
+           }
+            if (t>=12.5 && t<13.5){
+                float shieldX =280 +180 *progress(t,12.5,13) -180 * progress(t,13,13.5);
+                drawRectangle(shieldX ,458,40,40,1,1,1,meleeShield.texture,1,t*720);
+            }
+            drawRectangle(0, 0, g_screenWidth, g_screenHeight, 1, 1, 1, battleArena, progress(t ,14,15));
+            if ( t>= 5 && t<6.5){
+                drawBubble("Hand over the Tesseract",thanosX + 45,360,progress(t,5,5.2));
+            }
+            else if (t>=6.5 && t<8){
+                drawBubble("You'll have to get through us", capX + 35,390,progress(t,6.5,6.7));
+            }
+            else if (t>=8 && t <9.5){
+                drawBubble("Then I'll take it by force!",thanosX + 45 , 380, progress(t,8,8.2));
+            }
+            if (t<3){
+                drawSubtitle("The Tesseract is kept safe at Avengers HQ.");
+            }
+            else if (t>=3 && t<5){
+                drawSubtitle("But Thanos has come to take its power...");
+            }
+            else if(t>=13.5){
+                drawSubtitle("Defend the base!");
+            }
+            drawRectangle(0,0,g_screenWidth,g_screenHeight,0,0,0,0,1-progress(t,0,1));
+            
         }
 
         if (game.getPhase() == 2)
