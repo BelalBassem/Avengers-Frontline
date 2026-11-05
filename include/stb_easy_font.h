@@ -181,7 +181,7 @@ static int stb_easy_font_draw_segs(float x, float y, unsigned char *segs, int nu
             for (j=0; j < 4; ++j) {
                 * (float *) (vbuf+offset+0) = x  + (j==1 || j==2 ? (vertical ? 1 : len) : 0);
                 * (float *) (vbuf+offset+4) = y0 + (    j >= 2   ? (vertical ? len : 1) : 0);
-                * (float *) (vbuf+offset+8) = 0.f;
+                * (float *) (vbuf+offset+8) = 0.;
                 * (stb_easy_font_color *) (vbuf+offset+12) = c;
                 offset += 16;
             }

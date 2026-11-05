@@ -75,15 +75,15 @@ void Game::step(float time){
 }
 void Game::update(float time){
     if(!std::isfinite(time) || time<=0)return;
-    time=std::min(time,0.25f);
+    time=std::min<float>(time,0.25);
     if(phase==1){
-        cutsceneTimer=std::min(15.0f,cutsceneTimer+time);
+        cutsceneTimer=std::min<float>(15.0,cutsceneTimer+time);
         if(cutsceneTimer>=15){phase=2;spawnEnemy();}
         return;
     }
     if(phase!=2)return;
     accumulator+=time;
-    while(accumulator>=1.0f/60 && phase==2){accumulator-=1.0f/60;step(1.0f/60);}
+    while(accumulator>=1.0/60 && phase==2){accumulator-=1.0/60;step(1.0/60);}
 }
 int Game::getMoney(){return credit.getMoney();}
 int Game::getWave(){return wave;}

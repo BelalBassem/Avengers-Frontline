@@ -11,6 +11,7 @@
 
 int g_screenWidth = 800;
 int g_screenHeight = 600;
+const float FRAME_TIME = 0.05;
 GLuint rectangleVAO;
 GLuint rectangleVBO;
 GLuint rectangleProgram;
@@ -100,7 +101,6 @@ GLuint loadTexture(const char *path, int sourceY = 0, int sourceHeight = 0)
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-    // A source region lets the banner use just the printed strip of its image.
     glPixelStorei(GL_UNPACK_ROW_LENGTH, width);
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, width, sourceHeight, 0, GL_RGBA, GL_UNSIGNED_BYTE, pixels + sourceY * width * 4);
     glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
@@ -108,16 +108,12 @@ GLuint loadTexture(const char *path, int sourceY = 0, int sourceHeight = 0)
     return texture;
 }
 
-// Karam
-const float FRAME_TIME = 1.0f;
-
 struct Sprite
 {
     GLuint texture = 0;
     float width = 0;
     float height = 0;
 };
-
 Sprite loadSprite(const std::string &path)
 {
     int w, h, channels;
@@ -128,7 +124,7 @@ Sprite loadSprite(const std::string &path)
     sprite.height = (float)h;
     return sprite;
 }
-//
+
 void setupRectangle()
 {
     GLuint vertexShader = compileShader(GL_VERTEX_SHADER, vertexShaderSource);
@@ -137,7 +133,6 @@ void setupRectangle()
     glAttachShader(rectangleProgram, vertexShader);
     glAttachShader(rectangleProgram, fragmentShader);
     glLinkProgram(rectangleProgram);
-
     float vertex[] = {
         0,
         0,
@@ -181,10 +176,8 @@ void setupRectangle()
     glBindVertexArray(rectangleVAO);
     glBindBuffer(GL_ARRAY_BUFFER, rectangleVBO);
     glBufferData(GL_ARRAY_BUFFER, sizeof(vertex), vertex, GL_STATIC_DRAW);
-
     glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float), nullptr);
     glEnableVertexAttribArray(0);
-
     glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float), reinterpret_cast<void *>(3 * sizeof(float)));
     glEnableVertexAttribArray(1);
     glBindVertexArray(0);
@@ -204,7 +197,6 @@ void drawRectangle(float x, float y, float width, float height, float red, float
     float sine = std::sin(radians);
     float originX = x + width / 2 - cosine * width / 2 + sine * height / 2;
     float originY = y + height / 2 - sine * width / 2 - cosine * height / 2;
-
     float transform[] = {
         2 * cosine * width / screenWidth, -2 * sine * width / screenHeight, 0, 0,
         -2 * sine * height / screenWidth, -2 * cosine * height / screenHeight, 0, 0,
@@ -212,36 +204,20 @@ void drawRectangle(float x, float y, float width, float height, float red, float
         2 * originX / screenWidth - 1,
         1 - 2 * originY / screenHeight,
         0, 1};
-
-    // Select your shaders.
     glUseProgram(rectangleProgram);
-    glUniform1i(
-        glGetUniformLocation(rectangleProgram, "u_UseTexture"),
-        texture != 0);
+    glUniform1i(glGetUniformLocation(rectangleProgram, "u_UseTexture"), texture != 0);
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, texture);
-    glUniform1i(
-        glGetUniformLocation(rectangleProgram, "u_Texture"),
-        0);
-    // Find the uniforms declared in those shaders.
-    GLint transformLocation =
-        glGetUniformLocation(rectangleProgram, "u_Transform");
-
-    GLint tintLocation =
-        glGetUniformLocation(rectangleProgram, "u_Tint");
-
-    // Send the transformation and color to the shaders.
-    glUniformMatrix4fv(
-        transformLocation, 1, GL_FALSE, transform);
+    glUniform1i(glGetUniformLocation(rectangleProgram, "u_Texture"), 0);
+    GLint transformLocation = glGetUniformLocation(rectangleProgram, "u_Transform");
+    GLint tintLocation = glGetUniformLocation(rectangleProgram, "u_Tint");
+    glUniformMatrix4fv(transformLocation, 1, GL_FALSE, transform);
     glUniform4f(tintLocation, red, green, blue, alpha);
-
-    // Select the vertex data configuration and draw two triangles.
     glBindVertexArray(rectangleVAO);
     glDrawArrays(GL_TRIANGLES, 0, 6);
     glBindVertexArray(0);
 }
 
-// The vertex format produced by stb_easy_font.
 struct TextVertex
 {
     float x, y, z;
@@ -256,7 +232,6 @@ void drawText(std::string text, float x, float y, float scale, float red, float 
     }
 
     TextVertex vertices[4096];
-
     int quadCount = stb_easy_font_print(0, 0, text.data(), nullptr, vertices, sizeof(vertices));
 
     for (int i = 0; i < quadCount; i++)
@@ -264,23 +239,15 @@ void drawText(std::string text, float x, float y, float scale, float red, float 
         const TextVertex &topLeft = vertices[i * 4];
         const TextVertex &bottomRight = vertices[i * 4 + 2];
 
-        drawRectangle(
-            x + topLeft.x * scale,
-            y + topLeft.y * scale,
-            (bottomRight.x - topLeft.x) * scale,
-            (bottomRight.y - topLeft.y) * scale,
-            red, green, blue,
-            0, 1);
+        drawRectangle(x + topLeft.x * scale, y + topLeft.y * scale, (bottomRight.x - topLeft.x) * scale, (bottomRight.y - topLeft.y) * scale, red, green, blue, 0, 1);
     }
 }
 
 void drawTextInRectangle(std::string text, float x, float y, float width, float height, float scale, float red, float green, float blue)
 {
-    float textWidth =
-        stb_easy_font_width(text.data()) * scale;
+    float textWidth = stb_easy_font_width(text.data()) * scale;
 
-    float textHeight =
-        stb_easy_font_height(text.data()) * scale;
+    float textHeight = stb_easy_font_height(text.data()) * scale;
 
     drawText(text, x + (width - textWidth) / 2, y + (height - textHeight) / 2, scale, red, green, blue);
 }
@@ -296,7 +263,7 @@ int main()
     glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 1);
     glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
 
-    GLFWwindow *window = glfwCreateWindow(g_screenWidth, g_screenHeight, "Avengers: smth smth", nullptr, nullptr);
+    GLFWwindow *window = glfwCreateWindow(g_screenWidth, g_screenHeight, "Avengers Frontline", nullptr, nullptr);
     if (!window)
     {
         std::cout << "Failed to create window";
@@ -317,7 +284,6 @@ int main()
     GLuint mainMenu = loadTexture("src/gui/assets/mainMenu.png");
     GLuint battleArena = loadTexture("src/gui/assets/playingField.png");
     GLuint creditToken = loadTexture("src/gui/assets/credit_token.png");
-    // Environment textures are loaded once, then reused every frame.
     GLuint arcReactor = loadTexture("src/gui/assets/environment/arc_reactor_cutout.png");
     GLuint avengersBanner = loadTexture("src/gui/assets/environment/avengers_banner_source.jpg", 216, 170);
     GLuint ultronDecoration = loadTexture("src/gui/assets/environment/ultron_cutout.png");
@@ -326,7 +292,7 @@ int main()
     GLuint ironManHelmet = loadTexture("src/gui/assets/environment/iron_man_helmet_cutout.png");
     GLuint tesseract = loadTexture("src/gui/assets/environment/tesseract_cutout.png");
     GLuint pauseScreen = loadTexture("src/gui/assets/pauseScreen.png");
-    // Melee hero
+
     const std::string meleeDir = "src/gui/assets/characters/captain_america/";
     Sprite meleeWalk[4] = {
         loadSprite(meleeDir + "walk_1.png"), loadSprite(meleeDir + "walk_2.png"),
@@ -341,8 +307,8 @@ int main()
     Sprite defenseIdle = loadSprite(defenseDir + "idle_1.png");
     Sprite defenseAttack = loadSprite(defenseDir + "attack_1.png");
 
-    // Ranged, karam
     const std::string rangeDir = "src/gui/assets/characters/iron_man/";
+    Sprite rangeIdle = loadSprite(rangeDir + "idle_1.png");
     Sprite rangeWalk[4] = {
         loadSprite(rangeDir + "walk_1.png"), loadSprite(rangeDir + "walk_2.png"),
         loadSprite(rangeDir + "walk_3.png"), loadSprite(rangeDir + "walk_4.png")};
@@ -370,6 +336,10 @@ int main()
         loadSprite(enemyMeleeDir + "attack_1.png"), loadSprite(enemyMeleeDir + "attack_2.png"),
         loadSprite(enemyMeleeDir + "attack_3.png")};
 
+    const std::string projectileDir = "src/gui/assets/characters/projectiles/";
+    Sprite projectileEnemy[2] = {loadSprite(projectileDir + "enemyProjectile_1.png"), loadSprite(projectileDir + "enemyProjectile_2.png")};
+    Sprite projectileHero[2] = {loadSprite(projectileDir + "heroProjectile_1.png"), loadSprite(projectileDir + "heroProjectile_2.png")};
+
     Game game;
     double prev = glfwGetTime();
     double curr = -1;
@@ -388,7 +358,7 @@ int main()
         glClearColor(0.08, 0.10, 0.15, 1);
         glClear(GL_COLOR_BUFFER_BIT);
 
-        /*frame updates tet3mel hena*/
+        /*ay frame updates tet3mel hena*/
         if (game.getPhase() == 0)
         { // main menu (mazen)
 
@@ -477,7 +447,6 @@ int main()
             downButton = downPressed;
 
             drawRectangle(0, 0, g_screenWidth, g_screenHeight, 1, 1, 1, battleArena, 1.0);
-            // Environmental decorations, drawn behind the HUD and game objects.
             drawRectangle(0, 190, 130, 74, 1, 1, 1, arcReactor, 1);
             drawRectangle(160, 113, 210, 59.5, 1, 1, 1, avengersBanner, 1);
             drawRectangle(710, 470, 52, 79.2, 1, 1, 1, ultronDecoration, 1, 65);
@@ -485,7 +454,6 @@ int main()
             drawRectangle(490, 540, 78, 40.6, 1, 1, 1, mjolnir, 1, -8);
             drawRectangle(215, 531, 34, 54.8, 1, 1, 1, ironManHelmet, 1, -10);
             drawRectangle(642, 529, 45, 40.2, 1, 1, 1, tesseract, 1);
-            // Gameplay HUD.
             drawRectangle(g_screenWidth - 420, 20, 150, 45, 0.2, 0.6, 1, 0, 1);
             drawTextInRectangle("Wave " + std::to_string(game.getWave()) + "/3", g_screenWidth - 420, 20, 150, 45, 2, 0, 0, 0);
             drawRectangle(g_screenWidth - 260, 20, 240, 45, 0.2, 0.6, 1, 0, 1);
@@ -517,7 +485,9 @@ int main()
             {
                 drawRectangle(20, 20, 80, 90, 0.4, 0.4, 0.4, 0, 1);
             }
-            drawTextInRectangle("Melee", 20, 20, 80, 90, 1.5, 0, 0, 0);
+            drawTextInRectangle("Melee", 20, 20, 80, 50, 1.5, 0, 0, 0);
+            drawRectangle(30, 82, 18, 15, 1, 1, 1, creditToken, 1);
+            drawTextInRectangle(std::to_string(game.getPrice(0)), 52, 76, 35, 27, 1.5, 0, 0, 0);
 
             if (game.isUnlocked(1))
             {
@@ -538,7 +508,9 @@ int main()
             {
                 drawRectangle(110, 20, 80, 90, 0.4, 0.4, 0.4, 0, 1);
             }
-            drawTextInRectangle("Ranged", 110, 20, 80, 90, 1.5, 0, 0, 0);
+            drawTextInRectangle("Ranged", 110, 20, 80, 50, 1.5, 0, 0, 0);
+            drawRectangle(120, 82, 18, 15, 1, 1, 1, creditToken, 1);
+            drawTextInRectangle(std::to_string(game.getPrice(1)), 142, 76, 35, 27, 1.5, 0, 0, 0);
 
             if (game.isUnlocked(2))
             {
@@ -559,8 +531,11 @@ int main()
             {
                 drawRectangle(200, 20, 80, 90, 0.4, 0.4, 0.4, 0, 1);
             }
-            drawTextInRectangle("Defense", 200, 20, 80, 90, 1.5, 0, 0, 0);
+            drawTextInRectangle("Defense", 200, 20, 80, 50, 1.5, 0, 0, 0);
+            drawRectangle(210, 82, 18, 15, 1, 1, 1, creditToken, 1);
+            drawTextInRectangle(std::to_string(game.getPrice(2)), 232, 76, 35, 27, 1.5, 0, 0, 0);
 
+            int tick = int(game.getTime() / FRAME_TIME);
             for (int i = 0; i <= 2; i++)
             {
                 Lane x = game.getLane(i);
@@ -590,11 +565,8 @@ int main()
                 }
 
                 drawRectangle(150, 175 + i * 110, 585, 100, 0, 0, 0, 0, 0.0);
-                // Karam
-                int tick = int(glfwGetTime() / FRAME_TIME);
                 for (Melee m : x.melee)
                 {
-
                     Sprite frame;
 
                     if (m.getJumping())
@@ -602,106 +574,87 @@ int main()
                     else if (m.getDucking())
                         frame = meleeDuck;
                     else if (m.getBlocked())
-                        frame = meleeAttack[tick % 3];
+                        frame = meleeAttack[(tick % 16) * 3 / 16];
                     else
-                        frame = meleeWalk[tick % 4];
+                        frame = meleeWalk[(tick / 3) % 4];
 
-                    float scale = 0.62f;
-                    float w = frame.width * scale;
-                    float h = frame.height * scale;
+                    float w = 40;
+                    float h = m.getDucking() ? 30 : 60;
 
-                    float left = 150 + (m.getPosition() / 1000.0f) * 585;
+                    float left = 150 + (m.getPosition() / 1000.0) * 585;
                     float top = 255 + i * 110 - h;
 
                     if (m.getJumping())
                         top -= 25;
 
-                    float health = m.getHealth() / 5.0f;
-                    float color = 0.3f + 0.7f * health;
+                    float health = m.getHealth() / 5.0;
+                    float color = 0.3 + 0.7 * health;
 
                     drawRectangle(left, top, w, h, 1, color, color, frame.texture, 1);
 
                     drawTextInRectangle(std::to_string(m.getHealth()), left, top - 18, w, 16, 1, 1, 1, 1);
                 }
-                float ironNow = glfwGetTime();
-
                 for (Range r : x.range)
                 {
-                    int shotFrame = -1;
-
-                    for (Projectile p : x.projectiles)
-                    {
-                        float distance = p.getPosition() - r.getPosition();
-
-                        if (p.isActive() && p.getVelocity() > 0 &&
-                            distance >= 0 && distance < 80)
-                        {
-                            shotFrame = int(distance / 20);
-                        }
-                    }
-
                     Sprite frame;
 
                     if (r.getJumping())
                         frame = rangeJump;
                     else if (r.getDucking())
                         frame = rangeDuck;
-                    else if (shotFrame >= 0)
-                        frame = rangeAttack[shotFrame];
+                    else if (tick % 32 >= 24)
+                        frame = rangeAttack[(tick % 32 - 24) / 2];
                     else if (r.getBlocked())
-                        frame = rangeAttack[int(ironNow / 0.2f) % 4];
+                        frame = rangeIdle;
                     else
-                        frame = rangeWalk[(int(ironNow / 0.15f) + i * 2) % 4];
+                        frame = rangeWalk[(tick / 3) % 4];
 
-                    float scale = 0.7f;
-                    float w = frame.width * scale;
-                    float h = frame.height * scale;
+                    float w = 40;
+                    float h = r.getDucking() ? 30 : 60;
 
-                    float left = 150 + (r.getPosition() / 1000.0f) * 585;
-                    float top = 245 + i * 110 - h;
+                    float left = 150 + (r.getPosition() / 1000.0) * 585;
+                    float top = 255 + i * 110 - h;
 
                     if (r.getJumping())
                         top -= 25;
 
-                    float health = r.getHealth() / 5.0f;
-                    float color = 0.3f + 0.7f * health;
+                    float health = r.getHealth() / 5.0;
+                    float color = 0.3 + 0.7 * health;
 
                     drawRectangle(left, top, w, h, 1, color, color, frame.texture, 1);
 
                     drawTextInRectangle(std::to_string(r.getHealth()), left, top - 18, w, 16, 1, 1, 1, 1);
                 }
 
-                int hulkTick = int(glfwGetTime() / 0.4f);
                 for (Defense d : x.defense)
                 {
                     bool underAttack = false;
 
                     for (enemyUpper e : x.enemyUpper)
-                        if (std::abs(e.getPosition() - d.getPosition()) <= 44.01f)
+                        if (std::abs(e.getPosition() - d.getPosition()) <= 44.01)
                             underAttack = true;
 
                     for (enemyLower e : x.enemyLower)
-                        if (std::abs(e.getPosition() - d.getPosition()) <= 44.01f)
+                        if (std::abs(e.getPosition() - d.getPosition()) <= 44.01)
                             underAttack = true;
 
                     for (enemyMelee e : x.enemyMelee)
-                        if (std::abs(e.getPosition() - d.getPosition()) <= 44.01f)
+                        if (std::abs(e.getPosition() - d.getPosition()) <= 44.01)
                             underAttack = true;
 
                     Sprite frame = defenseIdle;
 
-                    if (underAttack && hulkTick % 2 == 0)
+                    if (underAttack && (tick / 10) % 2 == 0)
                         frame = defenseAttack;
 
-                    float scale = 0.7f;
-                    float w = frame.width * scale;
-                    float h = frame.height * scale;
+                    float w = 40;
+                    float h = 60;
 
-                    float left = 150 + (d.getPosition() / 1000.0f) * 585;
-                    float top = 245 + i * 110 - h;
+                    float left = 150 + (d.getPosition() / 1000.0) * 585;
+                    float top = 255 + i * 110 - h;
 
-                    float health = d.getHealth() / 7.0f;
-                    float color = 0.3f + 0.7f * health;
+                    float health = d.getHealth() / 7.0;
+                    float color = 0.3 + 0.7 * health;
 
                     drawRectangle(left, top, w, h, 1, color, color, frame.texture, 1);
 
@@ -710,18 +663,13 @@ int main()
                 for (enemyUpper e : x.enemyUpper)
                 {
                     Sprite frame;
+                    frame = enemyUpperShoot[(tick / 20) % 4];
 
-                    if (e.getBlocked())
-                        frame = enemyUpperShoot[tick % 4];
-                    else
-                        frame = enemyUpperWalk[0];
-
-                    float scale = 0.7;
-                    float w = frame.width * scale;
-                    float h = frame.height * scale;
+                    float w = 40;
+                    float h = 60;
 
                     float left = 150 + (e.getPosition() / 1000.0) * 585;
-                    float top = 245 + i * 110 - h;
+                    float top = 255 + i * 110 - h;
 
                     float health = e.getHealth() / 5.0;
                     float color = 0.3 + 0.7 * health;
@@ -733,17 +681,13 @@ int main()
                 {
                     Sprite frame;
 
-                    if (e.getBlocked())
-                        frame = enemyLowerShoot[tick % 2];
-                    else
-                        frame = enemyLowerWalk[0];
+                    frame = enemyLowerShoot[(tick / 40) % 2];
 
-                    float scale = 0.7;
-                    float w = frame.width * scale;
-                    float h = frame.height * scale;
+                    float w = 40;
+                    float h = 60;
 
                     float left = 150 + (e.getPosition() / 1000.0) * 585;
-                    float top = 245 + i * 110 - h;
+                    float top = 255 + i * 110 - h;
 
                     float health = e.getHealth() / 5.0;
                     float color = 0.3 + 0.7 * health;
@@ -756,18 +700,17 @@ int main()
                     Sprite frame;
 
                     if (e.getBlocked())
-                        frame = enemyMeleeAttack[tick % 3];
+                        frame = enemyMeleeAttack[(tick % 20) * 3 / 20];
                     else
-                        frame = enemyMeleeWalk[tick % 2];
+                        frame = enemyMeleeWalk[(tick / 3) % 2];
 
-                    float scale = 0.7;
-                    float w = frame.width * scale;
-                    float h = frame.height * scale;
+                    float w = 40;
+                    float h = 60;
 
                     float left = 150 + (e.getPosition() / 1000.0) * 585;
-                    float top = 245 + i * 110 - h;
+                    float top = 255 + i * 110 - h;
 
-                    float health = e.getHealth() / 5.0;
+                    float health = e.getHealth() / 7.0;
                     float color = 0.3 + 0.7 * health;
 
                     drawRectangle(left + w, top, -w, h, 1, color, color, frame.texture, 1);
@@ -781,18 +724,28 @@ int main()
                 }
                 for (Projectile p : x.projectiles)
                 {
+                    Sprite frame;
+
+                    if (p.getVelocity() > 0)
+                    {
+                        frame = projectileHero[(tick / 8) % 2];
+                    }
+                    if (p.getVelocity() < 0)
+                    {
+                        frame = projectileEnemy[(tick / 8) % 2];
+                    }
                     if (!p.isActive())
                     {
                         continue;
                     }
-                    float width = 10;
-                    float height = 4;
-                    float y = 235 + i * 110;
-                    if (p.getHeight())
+                    float width = 35;
+                    float height = 15;
+                    float y = 220 + i * 110 - height / 2;
+                    if (p.getVelocity() < 0)
                     {
-                        y = 215 + i * 110;
+                        y = (p.getHeight() ? 210 : 240) + i * 110 - height / 2;
                     }
-                    drawRectangle(150 + (p.getPosition() / 1000) * 585, y, width, height, 1, 1, 1, 0, 1);
+                    drawRectangle(150 + (p.getPosition() / 1000) * 585, y, width, height, 1, 1, 1, frame.texture, 1);
                 }
             }
             leftClick = leftPressed;
@@ -854,7 +807,7 @@ int main()
             }
             else
             {
-                drawRectangle(50, 500, 300, 60, 0.2f, 0.6f, 1.0f, 0);
+                drawRectangle(50, 500, 300, 60, 0.2, 0.6, 1.0, 0);
             }
             drawTextInRectangle("Main Menu", 50, 500, 300, 60, 2, 0, 0, 0);
             if (restartHovered)
@@ -863,7 +816,7 @@ int main()
             }
             else
             {
-                drawRectangle(450, 500, 300, 60, 0.2f, 0.6f, 1.0f, 0);
+                drawRectangle(450, 500, 300, 60, 0.2, 0.6, 1.0, 0);
             }
             drawTextInRectangle("Restart", 450, 500, 300, 60, 2, 0, 0, 0);
 
@@ -891,7 +844,7 @@ int main()
             }
             else
             {
-                drawRectangle(50, 500, 300, 60, 0.2f, 0.6f, 1.0f, 0);
+                drawRectangle(50, 500, 300, 60, 0.2, 0.6, 1.0, 0);
             }
             drawTextInRectangle("Main Menu", 50, 500, 300, 60, 2, 0, 0, 0);
             if (restartHovered)
@@ -900,7 +853,7 @@ int main()
             }
             else
             {
-                drawRectangle(450, 500, 300, 60, 0.2f, 0.6f, 1.0f, 0);
+                drawRectangle(450, 500, 300, 60, 0.2, 0.6, 1.0, 0);
             }
             drawTextInRectangle("Restart", 450, 500, 300, 60, 2, 0, 0, 0);
 
@@ -918,9 +871,6 @@ int main()
         glfwSwapBuffers(window);
     }
 
-    GLuint environmentTextures[] = {arcReactor, avengersBanner, ultronDecoration, captainShield, mjolnir, ironManHelmet, tesseract};
-    glDeleteTextures(7, environmentTextures);
-    glDeleteTextures(1, &creditToken);
     glfwDestroyWindow(window);
     glfwTerminate();
     return 0;

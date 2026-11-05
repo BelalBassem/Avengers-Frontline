@@ -284,8 +284,8 @@ RECENT REVISION HISTORY:
 // to LDR, assuming gamma 2.2 and an arbitrary scale factor defaulting to 1;
 // both of these constants can be reconfigured through this interface:
 //
-//     stbi_hdr_to_ldr_gamma(2.2f);
-//     stbi_hdr_to_ldr_scale(1.0f);
+//     stbi_hdr_to_ldr_gamma(2.2);
+//     stbi_hdr_to_ldr_scale(1.0);
 //
 // (note, do not use _inverse_ constants; stbi_image will invert them
 // appropriately).
@@ -299,8 +299,8 @@ RECENT REVISION HISTORY:
 // be promoted to floating point values, run through the inverse of
 // constants corresponding to the above:
 //
-//     stbi_ldr_to_hdr_scale(1.0f);
-//     stbi_ldr_to_hdr_gamma(2.2f);
+//     stbi_ldr_to_hdr_scale(1.0);
+//     stbi_ldr_to_hdr_gamma(2.2);
 //
 // Finally, given a filename (or an open file or memory block--see header
 // file for details) containing image data, you can query for the "most
@@ -1570,13 +1570,13 @@ STBIDEF int      stbi_is_hdr_from_callbacks(stbi_io_callbacks const *clbk, void 
 }
 
 #ifndef STBI_NO_LINEAR
-static float stbi__l2h_gamma=2.2f, stbi__l2h_scale=1.0f;
+static float stbi__l2h_gamma=2.2, stbi__l2h_scale=1.0;
 
 STBIDEF void   stbi_ldr_to_hdr_gamma(float gamma) { stbi__l2h_gamma = gamma; }
 STBIDEF void   stbi_ldr_to_hdr_scale(float scale) { stbi__l2h_scale = scale; }
 #endif
 
-static float stbi__h2l_gamma_i=1.0f/2.2f, stbi__h2l_scale_i=1.0f;
+static float stbi__h2l_gamma_i=1.0/2.2, stbi__h2l_scale_i=1.0;
 
 STBIDEF void   stbi_hdr_to_ldr_gamma(float gamma) { stbi__h2l_gamma_i = 1/gamma; }
 STBIDEF void   stbi_hdr_to_ldr_scale(float scale) { stbi__h2l_scale_i = 1/scale; }
@@ -1866,12 +1866,12 @@ static float   *stbi__ldr_to_hdr(stbi_uc *data, int x, int y, int comp)
    if (comp & 1) n = comp; else n = comp-1;
    for (i=0; i < x*y; ++i) {
       for (k=0; k < n; ++k) {
-         output[i*comp + k] = (float) (pow(data[i*comp+k]/255.0f, stbi__l2h_gamma) * stbi__l2h_scale);
+         output[i*comp + k] = (float) (pow(data[i*comp+k]/255.0, stbi__l2h_gamma) * stbi__l2h_scale);
       }
    }
    if (n < comp) {
       for (i=0; i < x*y; ++i) {
-         output[i*comp + n] = data[i*comp + n]/255.0f;
+         output[i*comp + n] = data[i*comp + n]/255.0;
       }
    }
    STBI_FREE(data);
@@ -1892,13 +1892,13 @@ static stbi_uc *stbi__hdr_to_ldr(float   *data, int x, int y, int comp)
    if (comp & 1) n = comp; else n = comp-1;
    for (i=0; i < x*y; ++i) {
       for (k=0; k < n; ++k) {
-         float z = (float) pow(data[i*comp+k]*stbi__h2l_scale_i, stbi__h2l_gamma_i) * 255 + 0.5f;
+         float z = (float) pow(data[i*comp+k]*stbi__h2l_scale_i, stbi__h2l_gamma_i) * 255 + 0.5;
          if (z < 0) z = 0;
          if (z > 255) z = 255;
          output[i*comp + k] = (stbi_uc) stbi__float2int(z);
       }
       if (k < comp) {
-         float z = data[i*comp+k] * 255 + 0.5f;
+         float z = data[i*comp+k] * 255 + 0.5;
          if (z < 0) z = 0;
          if (z > 255) z = 255;
          output[i*comp + k] = (stbi_uc) stbi__float2int(z);
@@ -2431,9 +2431,9 @@ stbi_inline static stbi_uc stbi__clamp(int x)
    int t0,t1,t2,t3,p1,p2,p3,p4,p5,x0,x1,x2,x3; \
    p2 = s2;                                    \
    p3 = s6;                                    \
-   p1 = (p2+p3) * stbi__f2f(0.5411961f);       \
-   t2 = p1 + p3*stbi__f2f(-1.847759065f);      \
-   t3 = p1 + p2*stbi__f2f( 0.765366865f);      \
+   p1 = (p2+p3) * stbi__f2f(0.5411961);       \
+   t2 = p1 + p3*stbi__f2f(-1.847759065);      \
+   t3 = p1 + p2*stbi__f2f( 0.765366865);      \
    p2 = s0;                                    \
    p3 = s4;                                    \
    t0 = stbi__fsh(p2+p3);                      \
@@ -2450,15 +2450,15 @@ stbi_inline static stbi_uc stbi__clamp(int x)
    p4 = t1+t3;                                 \
    p1 = t0+t3;                                 \
    p2 = t1+t2;                                 \
-   p5 = (p3+p4)*stbi__f2f( 1.175875602f);      \
-   t0 = t0*stbi__f2f( 0.298631336f);           \
-   t1 = t1*stbi__f2f( 2.053119869f);           \
-   t2 = t2*stbi__f2f( 3.072711026f);           \
-   t3 = t3*stbi__f2f( 1.501321110f);           \
-   p1 = p5 + p1*stbi__f2f(-0.899976223f);      \
-   p2 = p5 + p2*stbi__f2f(-2.562915447f);      \
-   p3 = p3*stbi__f2f(-1.961570560f);           \
-   p4 = p4*stbi__f2f(-0.390180644f);           \
+   p5 = (p3+p4)*stbi__f2f( 1.175875602);      \
+   t0 = t0*stbi__f2f( 0.298631336);           \
+   t1 = t1*stbi__f2f( 2.053119869);           \
+   t2 = t2*stbi__f2f( 3.072711026);           \
+   t3 = t3*stbi__f2f( 1.501321110);           \
+   p1 = p5 + p1*stbi__f2f(-0.899976223);      \
+   p2 = p5 + p2*stbi__f2f(-2.562915447);      \
+   p3 = p3*stbi__f2f(-1.961570560);           \
+   p4 = p4*stbi__f2f(-0.390180644);           \
    t3 += p1+p4;                                \
    t2 += p2+p3;                                \
    t1 += p2+p4;                                \
@@ -2612,14 +2612,14 @@ static void stbi__idct_simd(stbi_uc *out, int out_stride, short data[64])
          dct_bfly32o(row3,row4, x3,x4,bias,shift); \
       }
 
-   __m128i rot0_0 = dct_const(stbi__f2f(0.5411961f), stbi__f2f(0.5411961f) + stbi__f2f(-1.847759065f));
-   __m128i rot0_1 = dct_const(stbi__f2f(0.5411961f) + stbi__f2f( 0.765366865f), stbi__f2f(0.5411961f));
-   __m128i rot1_0 = dct_const(stbi__f2f(1.175875602f) + stbi__f2f(-0.899976223f), stbi__f2f(1.175875602f));
-   __m128i rot1_1 = dct_const(stbi__f2f(1.175875602f), stbi__f2f(1.175875602f) + stbi__f2f(-2.562915447f));
-   __m128i rot2_0 = dct_const(stbi__f2f(-1.961570560f) + stbi__f2f( 0.298631336f), stbi__f2f(-1.961570560f));
-   __m128i rot2_1 = dct_const(stbi__f2f(-1.961570560f), stbi__f2f(-1.961570560f) + stbi__f2f( 3.072711026f));
-   __m128i rot3_0 = dct_const(stbi__f2f(-0.390180644f) + stbi__f2f( 2.053119869f), stbi__f2f(-0.390180644f));
-   __m128i rot3_1 = dct_const(stbi__f2f(-0.390180644f), stbi__f2f(-0.390180644f) + stbi__f2f( 1.501321110f));
+   __m128i rot0_0 = dct_const(stbi__f2f(0.5411961), stbi__f2f(0.5411961) + stbi__f2f(-1.847759065));
+   __m128i rot0_1 = dct_const(stbi__f2f(0.5411961) + stbi__f2f( 0.765366865), stbi__f2f(0.5411961));
+   __m128i rot1_0 = dct_const(stbi__f2f(1.175875602) + stbi__f2f(-0.899976223), stbi__f2f(1.175875602));
+   __m128i rot1_1 = dct_const(stbi__f2f(1.175875602), stbi__f2f(1.175875602) + stbi__f2f(-2.562915447));
+   __m128i rot2_0 = dct_const(stbi__f2f(-1.961570560) + stbi__f2f( 0.298631336), stbi__f2f(-1.961570560));
+   __m128i rot2_1 = dct_const(stbi__f2f(-1.961570560), stbi__f2f(-1.961570560) + stbi__f2f( 3.072711026));
+   __m128i rot3_0 = dct_const(stbi__f2f(-0.390180644) + stbi__f2f( 2.053119869), stbi__f2f(-0.390180644));
+   __m128i rot3_1 = dct_const(stbi__f2f(-0.390180644), stbi__f2f(-0.390180644) + stbi__f2f( 1.501321110));
 
    // rounding biases in column/row passes, see stbi__idct_block for explanation.
    __m128i bias_0 = _mm_set1_epi32(512);
@@ -2712,18 +2712,18 @@ static void stbi__idct_simd(stbi_uc *out, int out_stride, short data[64])
 {
    int16x8_t row0, row1, row2, row3, row4, row5, row6, row7;
 
-   int16x4_t rot0_0 = vdup_n_s16(stbi__f2f(0.5411961f));
-   int16x4_t rot0_1 = vdup_n_s16(stbi__f2f(-1.847759065f));
-   int16x4_t rot0_2 = vdup_n_s16(stbi__f2f( 0.765366865f));
-   int16x4_t rot1_0 = vdup_n_s16(stbi__f2f( 1.175875602f));
-   int16x4_t rot1_1 = vdup_n_s16(stbi__f2f(-0.899976223f));
-   int16x4_t rot1_2 = vdup_n_s16(stbi__f2f(-2.562915447f));
-   int16x4_t rot2_0 = vdup_n_s16(stbi__f2f(-1.961570560f));
-   int16x4_t rot2_1 = vdup_n_s16(stbi__f2f(-0.390180644f));
-   int16x4_t rot3_0 = vdup_n_s16(stbi__f2f( 0.298631336f));
-   int16x4_t rot3_1 = vdup_n_s16(stbi__f2f( 2.053119869f));
-   int16x4_t rot3_2 = vdup_n_s16(stbi__f2f( 3.072711026f));
-   int16x4_t rot3_3 = vdup_n_s16(stbi__f2f( 1.501321110f));
+   int16x4_t rot0_0 = vdup_n_s16(stbi__f2f(0.5411961));
+   int16x4_t rot0_1 = vdup_n_s16(stbi__f2f(-1.847759065));
+   int16x4_t rot0_2 = vdup_n_s16(stbi__f2f( 0.765366865));
+   int16x4_t rot1_0 = vdup_n_s16(stbi__f2f( 1.175875602));
+   int16x4_t rot1_1 = vdup_n_s16(stbi__f2f(-0.899976223));
+   int16x4_t rot1_2 = vdup_n_s16(stbi__f2f(-2.562915447));
+   int16x4_t rot2_0 = vdup_n_s16(stbi__f2f(-1.961570560));
+   int16x4_t rot2_1 = vdup_n_s16(stbi__f2f(-0.390180644));
+   int16x4_t rot3_0 = vdup_n_s16(stbi__f2f( 0.298631336));
+   int16x4_t rot3_1 = vdup_n_s16(stbi__f2f( 2.053119869));
+   int16x4_t rot3_2 = vdup_n_s16(stbi__f2f( 3.072711026));
+   int16x4_t rot3_3 = vdup_n_s16(stbi__f2f( 1.501321110));
 
 #define dct_long_mul(out, inq, coeff) \
    int32x4_t out##_l = vmull_s16(vget_low_s16(inq), coeff); \
@@ -3656,7 +3656,7 @@ static stbi_uc *stbi__resample_row_generic(stbi_uc *out, stbi_uc *in_near, stbi_
 
 // this is a reduced-precision calculation of YCbCr-to-RGB introduced
 // to make sure the code produces the same results in both SIMD and scalar
-#define stbi__float2fixed(x)  (((int) ((x) * 4096.0f + 0.5f)) << 8)
+#define stbi__float2fixed(x)  (((int) ((x) * 4096.0 + 0.5)) << 8)
 static void stbi__YCbCr_to_RGB_row(stbi_uc *out, const stbi_uc *y, const stbi_uc *pcb, const stbi_uc *pcr, int count, int step)
 {
    int i;
@@ -3665,9 +3665,9 @@ static void stbi__YCbCr_to_RGB_row(stbi_uc *out, const stbi_uc *y, const stbi_uc
       int r,g,b;
       int cr = pcr[i] - 128;
       int cb = pcb[i] - 128;
-      r = y_fixed +  cr* stbi__float2fixed(1.40200f);
-      g = y_fixed + (cr*-stbi__float2fixed(0.71414f)) + ((cb*-stbi__float2fixed(0.34414f)) & 0xffff0000);
-      b = y_fixed                                     +   cb* stbi__float2fixed(1.77200f);
+      r = y_fixed +  cr* stbi__float2fixed(1.40200);
+      g = y_fixed + (cr*-stbi__float2fixed(0.71414)) + ((cb*-stbi__float2fixed(0.34414)) & 0xffff0000);
+      b = y_fixed                                     +   cb* stbi__float2fixed(1.77200);
       r >>= 20;
       g >>= 20;
       b >>= 20;
@@ -3694,10 +3694,10 @@ static void stbi__YCbCr_to_RGB_simd(stbi_uc *out, stbi_uc const *y, stbi_uc cons
    if (step == 4) {
       // this is a fairly straightforward implementation and not super-optimized.
       __m128i signflip  = _mm_set1_epi8(-0x80);
-      __m128i cr_const0 = _mm_set1_epi16(   (short) ( 1.40200f*4096.0f+0.5f));
-      __m128i cr_const1 = _mm_set1_epi16( - (short) ( 0.71414f*4096.0f+0.5f));
-      __m128i cb_const0 = _mm_set1_epi16( - (short) ( 0.34414f*4096.0f+0.5f));
-      __m128i cb_const1 = _mm_set1_epi16(   (short) ( 1.77200f*4096.0f+0.5f));
+      __m128i cr_const0 = _mm_set1_epi16(   (short) ( 1.40200*4096.0+0.5));
+      __m128i cr_const1 = _mm_set1_epi16( - (short) ( 0.71414*4096.0+0.5));
+      __m128i cb_const0 = _mm_set1_epi16( - (short) ( 0.34414*4096.0+0.5));
+      __m128i cb_const1 = _mm_set1_epi16(   (short) ( 1.77200*4096.0+0.5));
       __m128i y_bias = _mm_set1_epi8((char) (unsigned char) 128);
       __m128i xw = _mm_set1_epi16(255); // alpha channel
 
@@ -3753,10 +3753,10 @@ static void stbi__YCbCr_to_RGB_simd(stbi_uc *out, stbi_uc const *y, stbi_uc cons
    if (step == 4) {
       // this is a fairly straightforward implementation and not super-optimized.
       uint8x8_t signflip = vdup_n_u8(0x80);
-      int16x8_t cr_const0 = vdupq_n_s16(   (short) ( 1.40200f*4096.0f+0.5f));
-      int16x8_t cr_const1 = vdupq_n_s16( - (short) ( 0.71414f*4096.0f+0.5f));
-      int16x8_t cb_const0 = vdupq_n_s16( - (short) ( 0.34414f*4096.0f+0.5f));
-      int16x8_t cb_const1 = vdupq_n_s16(   (short) ( 1.77200f*4096.0f+0.5f));
+      int16x8_t cr_const0 = vdupq_n_s16(   (short) ( 1.40200*4096.0+0.5));
+      int16x8_t cr_const1 = vdupq_n_s16( - (short) ( 0.71414*4096.0+0.5));
+      int16x8_t cb_const0 = vdupq_n_s16( - (short) ( 0.34414*4096.0+0.5));
+      int16x8_t cb_const1 = vdupq_n_s16(   (short) ( 1.77200*4096.0+0.5));
 
       for (; i+7 < count; i += 8) {
          // load
@@ -3799,9 +3799,9 @@ static void stbi__YCbCr_to_RGB_simd(stbi_uc *out, stbi_uc const *y, stbi_uc cons
       int r,g,b;
       int cr = pcr[i] - 128;
       int cb = pcb[i] - 128;
-      r = y_fixed + cr* stbi__float2fixed(1.40200f);
-      g = y_fixed + cr*-stbi__float2fixed(0.71414f) + ((cb*-stbi__float2fixed(0.34414f)) & 0xffff0000);
-      b = y_fixed                                   +   cb* stbi__float2fixed(1.77200f);
+      r = y_fixed + cr* stbi__float2fixed(1.40200);
+      g = y_fixed + cr*-stbi__float2fixed(0.71414) + ((cb*-stbi__float2fixed(0.34414)) & 0xffff0000);
+      b = y_fixed                                   +   cb* stbi__float2fixed(1.77200);
       r >>= 20;
       g >>= 20;
       b >>= 20;
@@ -6285,9 +6285,9 @@ static void *stbi__psd_load(stbi__context *s, int *x, int *y, int *comp, int req
          for (i=0; i < w*h; ++i) {
             stbi__uint16 *pixel = (stbi__uint16 *) out + 4*i;
             if (pixel[3] != 0 && pixel[3] != 65535) {
-               float a = pixel[3] / 65535.0f;
-               float ra = 1.0f / a;
-               float inv_a = 65535.0f * (1 - ra);
+               float a = pixel[3] / 65535.0;
+               float ra = 1.0 / a;
+               float inv_a = 65535.0 * (1 - ra);
                pixel[0] = (stbi__uint16) (pixel[0]*ra + inv_a);
                pixel[1] = (stbi__uint16) (pixel[1]*ra + inv_a);
                pixel[2] = (stbi__uint16) (pixel[2]*ra + inv_a);
@@ -6297,9 +6297,9 @@ static void *stbi__psd_load(stbi__context *s, int *x, int *y, int *comp, int req
          for (i=0; i < w*h; ++i) {
             unsigned char *pixel = out + 4*i;
             if (pixel[3] != 0 && pixel[3] != 255) {
-               float a = pixel[3] / 255.0f;
-               float ra = 1.0f / a;
-               float inv_a = 255.0f * (1 - ra);
+               float a = pixel[3] / 255.0;
+               float ra = 1.0 / a;
+               float inv_a = 255.0 * (1 - ra);
                pixel[0] = (unsigned char) (pixel[0]*ra + inv_a);
                pixel[1] = (unsigned char) (pixel[1]*ra + inv_a);
                pixel[2] = (unsigned char) (pixel[2]*ra + inv_a);
@@ -7133,7 +7133,7 @@ static void stbi__hdr_convert(float *output, stbi_uc *input, int req_comp)
    if ( input[3] != 0 ) {
       float f1;
       // Exponent
-      f1 = (float) ldexp(1.0f, input[3] - (int)(128 + 8));
+      f1 = (float) ldexp(1.0, input[3] - (int)(128 + 8));
       if (req_comp <= 2)
          output[0] = (input[0] + input[1] + input[2]) * f1 / 3;
       else {

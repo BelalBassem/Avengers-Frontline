@@ -1,7 +1,7 @@
 #include "game/melee.h"
 
 Melee::Melee(){
-    position = 0.0f;
+    position = 0.0;
 }
 
 int Melee::getHealth(){
