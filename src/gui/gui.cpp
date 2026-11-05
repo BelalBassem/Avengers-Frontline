@@ -108,7 +108,6 @@ GLuint loadTexture(const char *path, int sourceY = 0, int sourceHeight = 0)
     return texture;
 }
 
-
 struct Sprite
 {
     GLuint texture = 0;
@@ -118,14 +117,13 @@ struct Sprite
 Sprite loadSprite(const std::string &path)
 {
     int w, h, channels;
-    stbi_info(path.c_str(), &w, &h, &channels); // reads only the image size
+    stbi_info(path.c_str(), &w, &h, &channels);
     Sprite sprite;
     sprite.texture = loadTexture(path.c_str());
     sprite.width = (float)w;
     sprite.height = (float)h;
     return sprite;
 }
-
 
 void setupRectangle()
 {
@@ -135,12 +133,44 @@ void setupRectangle()
     glAttachShader(rectangleProgram, vertexShader);
     glAttachShader(rectangleProgram, fragmentShader);
     glLinkProgram(rectangleProgram);
-    float vertex[] = {0,0,0,1,1,1,
-                    0,1,0,1,1,1,
-                    1,1,0,1,1,1,
-                    0,0,0,1,1,1,
-                    1,1,0,1,1,1,
-                    1,0,0,1,1,1,};
+    float vertex[] = {
+        0,
+        0,
+        0,
+        1,
+        1,
+        1,
+        0,
+        1,
+        0,
+        1,
+        1,
+        1,
+        1,
+        1,
+        0,
+        1,
+        1,
+        1,
+        0,
+        0,
+        0,
+        1,
+        1,
+        1,
+        1,
+        1,
+        0,
+        1,
+        1,
+        1,
+        1,
+        0,
+        0,
+        1,
+        1,
+        1,
+    };
     glGenVertexArrays(1, &rectangleVAO);
     glGenBuffers(1, &rectangleVBO);
     glBindVertexArray(rectangleVAO);
@@ -175,10 +205,10 @@ void drawRectangle(float x, float y, float width, float height, float red, float
         1 - 2 * originY / screenHeight,
         0, 1};
     glUseProgram(rectangleProgram);
-    glUniform1i(glGetUniformLocation(rectangleProgram, "u_UseTexture"),texture != 0);
+    glUniform1i(glGetUniformLocation(rectangleProgram, "u_UseTexture"), texture != 0);
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, texture);
-    glUniform1i(glGetUniformLocation(rectangleProgram, "u_Texture"),0);
+    glUniform1i(glGetUniformLocation(rectangleProgram, "u_Texture"), 0);
     GLint transformLocation = glGetUniformLocation(rectangleProgram, "u_Transform");
     GLint tintLocation = glGetUniformLocation(rectangleProgram, "u_Tint");
     glUniformMatrix4fv(transformLocation, 1, GL_FALSE, transform);
@@ -209,7 +239,7 @@ void drawText(std::string text, float x, float y, float scale, float red, float 
         const TextVertex &topLeft = vertices[i * 4];
         const TextVertex &bottomRight = vertices[i * 4 + 2];
 
-        drawRectangle(x + topLeft.x * scale,y + topLeft.y * scale,(bottomRight.x - topLeft.x) * scale,(bottomRight.y - topLeft.y) * scale,red,green,blue,0,1);
+        drawRectangle(x + topLeft.x * scale, y + topLeft.y * scale, (bottomRight.x - topLeft.x) * scale, (bottomRight.y - topLeft.y) * scale, red, green, blue, 0, 1);
     }
 }
 
@@ -353,7 +383,7 @@ int main()
     Sprite enemyMeleeAttack[3] = {
         loadSprite(enemyMeleeDir + "attack_1.png"), loadSprite(enemyMeleeDir + "attack_2.png"),
         loadSprite(enemyMeleeDir + "attack_3.png")};
-    
+
     const std::string projectileDir = "src/gui/assets/characters/projectiles/";
     Sprite projectileEnemy[2] = {loadSprite(projectileDir + "enemyProjectile_1.png") , loadSprite(projectileDir + "enemyProjectile_2.png")};
     Sprite projectileHero[2] = {loadSprite(projectileDir + "heroProjectile_1.png") , loadSprite(projectileDir + "heroProjectile_2.png")};
@@ -382,9 +412,8 @@ int main()
         glClearColor(0.08, 0.10, 0.15, 1);
         glClear(GL_COLOR_BUFFER_BIT);
 
-        /*ay frame updates tet3mel hena*/
         if (game.getPhase() == 0)
-        { // main menu (mazen)
+        {
 
             double mouseX, mouseY;
             glfwGetCursorPos(window, &mouseX, &mouseY);
@@ -559,7 +588,7 @@ int main()
         }
 
         if (game.getPhase() == 2)
-        { // playing (belal)
+        {
             bool escapePressed = glfwGetKey(window, GLFW_KEY_ESCAPE) == GLFW_PRESS;
             bool upPressed = glfwGetKey(window, GLFW_KEY_UP) == GLFW_PRESS || glfwGetKey(window, GLFW_KEY_W) == GLFW_PRESS;
             bool downPressed = glfwGetKey(window, GLFW_KEY_DOWN) == GLFW_PRESS || glfwGetKey(window, GLFW_KEY_S) == GLFW_PRESS;
@@ -868,10 +897,12 @@ int main()
                 {
                     Sprite frame;
 
-                    if(p.getVelocity() > 0){
+                    if (p.getVelocity() > 0)
+                    {
                         frame = projectileHero[(tick / 8) % 2];
                     }
-                    if(p.getVelocity() < 0){
+                    if (p.getVelocity() < 0)
+                    {
                         frame = projectileEnemy[(tick / 8) % 2];
                     }
                     if (!p.isActive())
@@ -892,11 +923,47 @@ int main()
         }
 
         if (game.getPhase() == 3)
-        { // paused (karam)
+        {
+            double mouseX, mouseY;
+            glfwGetCursorPos(window, &mouseX, &mouseY);
+
+            bool clicked = glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS;
+            bool escpress = glfwGetKey(window, GLFW_KEY_ESCAPE) == GLFW_PRESS;
+
+            bool continueHovered = mouseX >= 280 && mouseX <= 520 && mouseY >= 230 && mouseY <= 275;
+            bool restartHovered = mouseX >= 280 && mouseX <= 520 && mouseY >= 300 && mouseY <= 345;
+            bool menuHovered = mouseX >= 280 && mouseX <= 520 && mouseY >= 370 && mouseY <= 415;
+
+            drawRectangle(0, 0, g_screenWidth, g_screenHeight, 1, 1, 1, pauseScreen, 1);
+            drawRectangle(250, 150, 300, 290, 0, 0, 0, 0, 0.6f);
+            drawTextInRectangle("Paused", 250, 165, 300, 50, 4, 1, 1, 1);
+
+            auto button = [&](const char *label, float y, bool hovered)
+            {
+                drawRectangle(280, y, 240, 45, hovered ? 1 : 0.2f, hovered ? 0 : 0.6f, hovered ? 0 : 1, 0, 1);
+
+                drawTextInRectangle(label, 280, y, 240, 45, 2, 0, 0, 0);
+            };
+
+            button("Continue", 230, continueHovered);
+            button("Restart", 300, restartHovered);
+            button("Main Menu", 370, menuHovered);
+
+            if (clicked)
+            {
+                if (continueHovered)
+                    game.resumeGame();
+
+                else if (restartHovered)
+                    game.restartGame();
+
+                else if (menuHovered)
+                    game.mainMenu();
+            }
         }
 
         if (game.getPhase() == 4)
-        { // victory (mazen)
+        {
             double mouseX, mouseY;
             glfwGetCursorPos(window, &mouseX, &mouseY);
             bool mainMenuHovered = mouseX >= 50 && mouseX <= 350 && mouseY >= 500 && mouseY <= 560;
@@ -932,7 +999,7 @@ int main()
             }
         }
         if (game.getPhase() == 5)
-        { // defeat (karam)
+        {
             double mouseX, mouseY;
             glfwGetCursorPos(window, &mouseX, &mouseY);
             bool mainMenuHovered = mouseX >= 50 && mouseX <= 350 && mouseY >= 500 && mouseY <= 560;
@@ -968,7 +1035,6 @@ int main()
                 game.restartGame();
             }
         }
-        /*STOP*/
 
         glfwSwapBuffers(window);
     }
