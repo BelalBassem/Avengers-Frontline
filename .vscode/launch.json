@@ -2,13 +2,13 @@
   "version": "0.2.0",
   "configurations": [
     {
-      "name": "Run Template",
+      "name": "Run Avengers_FrontLine",
       "type": "cppdbg",
       "request": "launch",
-      "program": "${workspaceFolder}/build/Template",
+      "program": "${workspaceFolder}/build/Avengers_FrontLine",
       "cwd": "${workspaceFolder}",
       "MIMode": "lldb",
-      "preLaunchTask": "Build macOS template"
+      "preLaunchTask": "Build macOS Avengers_FrontLine"
     }
   ]
 }

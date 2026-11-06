@@ -13,5 +13,5 @@ else
     cmake -S . -B build/cmake
 fi
 cmake --build build/cmake --parallel
-cp build/cmake/Template build/Template
-echo "Run: ./build/Template"
+cp build/cmake/Avengers_FrontLine build/Avengers_FrontLine
+echo "Run: ./build/Avengers_FrontLine"
